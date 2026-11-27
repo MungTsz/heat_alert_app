@@ -24,7 +24,7 @@ describe('normalizeNotificationSettings', () => {
     expect(settings).not.toHaveProperty('alertLevels');
     expect(settings).not.toHaveProperty('aqhiAlertLevels');
     expect(settings.notifyCurrentLocation).toBe(false);
-    expect(settings.currentLocationProfile.birthYear).toBeNull();
+    expect(settings.currentLocationProfile.ageBand).toBeNull();
     expect(settings.currentLocationProfile.hasAsthma).toBe(false);
   });
 
@@ -38,14 +38,14 @@ describe('normalizeNotificationSettings', () => {
   it('always treats your own location as for yourself', () => {
     const settings = normalizeNotificationSettings({
       currentLocationProfile: {
-        birthYear: 1958,
+        ageBand: 'older',
         hasAsthma: true,
         caringFor: 'family',
         hazards: { heat: false },
       },
     });
     expect(settings.currentLocationProfile).toEqual({
-      birthYear: 1958,
+      ageBand: 'older',
       hasAsthma: true,
       caringFor: 'self',
       hazards: { heat: false, aqhi: true },
@@ -58,7 +58,7 @@ describe('normalizeNotificationSettings', () => {
       currentLocationProfile: { audience: 'chronic', caringFor: 'self', hazards: {} },
     });
     expect(settings.currentLocationProfile).toEqual({
-      birthYear: null,
+      ageBand: null,
       hasAsthma: false,
       caringFor: 'self',
       hazards: { heat: true, aqhi: true },

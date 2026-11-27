@@ -9,7 +9,7 @@ import {
 import { PlaceAlertProfile } from '../../types/alerts';
 
 const general = DEFAULT_PLACE_ALERT_PROFILE;
-const older: PlaceAlertProfile = { ...general, birthYear: 1950 };
+const older: PlaceAlertProfile = { ...general, ageBand: 'older' };
 const family: PlaceAlertProfile = { ...general, caringFor: 'family' };
 
 // The personalised sentence that leads the Environmental Index detail sheet

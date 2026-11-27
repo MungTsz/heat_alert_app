@@ -1,4 +1,5 @@
 import {
+  AGE_BAND_CONFIG,
   AGE_GROUP_CONFIG,
   DEFAULT_ALERT_PERSON,
   HAZARD_KINDS,
@@ -9,74 +10,100 @@ import { AlertPerson } from '../../types/alerts';
 import { rankOfLevel } from '../hazardLevels';
 import {
   adviceLevelOf,
+  ageBandLabel,
+  ageBandOfAge,
   ageGroupFor,
   ageGroupOf,
+  ageGroupOfAge,
+  isAgeBand,
   isMoreAtRisk,
-  isValidBirthYear,
   sensitivityOf,
 } from '../personGroup';
 
-// Noon HKT, 25 Nov 2026.
-const NOW = Date.UTC(2026, 10, 25, 4);
-const YEAR = 2026;
 const person = (over: Partial<AlertPerson>): AlertPerson => ({ ...DEFAULT_ALERT_PERSON, ...over });
 
+describe('the age ranges', () => {
+  it('cover every age from 0, in order, with no gap or overlap, open at the top', () => {
+    expect(AGE_BAND_CONFIG[0].minAge).toBe(0);
+    AGE_BAND_CONFIG.slice(1).forEach((range, i) => {
+      expect(range.minAge).toBe((AGE_BAND_CONFIG[i].maxAge as number) + 1);
+    });
+    expect(AGE_BAND_CONFIG[AGE_BAND_CONFIG.length - 1].maxAge).toBeNull();
+  });
+
+  it('never straddle a group boundary — every age in a range is in one age group', () => {
+    AGE_BAND_CONFIG.forEach(({ band, minAge, maxAge }) => {
+      const last = maxAge ?? minAge;
+      for (let age = minAge; age <= last; age++) {
+        expect(ageGroupOfAge(age)).toBe(ageGroupOf(band));
+      }
+    });
+  });
+
+  it('each age group can be picked', () => {
+    const groups = new Set(AGE_BAND_CONFIG.map(({ band }) => ageGroupOf(band)));
+    expect(groups).toEqual(new Set(['child', 'adult', 'older']));
+  });
+
+  it('are labelled from their own ages', () => {
+    expect(AGE_BAND_CONFIG.map(({ band }) => ageBandLabel(band))).toEqual([
+      'Under 12',
+      '12–17',
+      '18–64',
+      '65 or over',
+    ]);
+  });
+
+  it('every age falls in its range', () => {
+    expect(ageBandOfAge(0)).toBe('child');
+    expect(ageBandOfAge(AGE_GROUP_CONFIG.childMaxAge)).toBe('child');
+    expect(ageBandOfAge(AGE_GROUP_CONFIG.childMaxAge + 1)).toBe('teen');
+    expect(ageBandOfAge(AGE_GROUP_CONFIG.olderMinAge - 1)).toBe('adult');
+    expect(ageBandOfAge(AGE_GROUP_CONFIG.olderMinAge)).toBe('older');
+    expect(ageBandOfAge(110)).toBe('older');
+  });
+
+  it('only today’s range ids are accepted from storage', () => {
+    expect(isAgeBand('older')).toBe(true);
+    expect(isAgeBand('senior')).toBe(false);
+    expect(isAgeBand(1950)).toBe(false);
+    expect(isAgeBand(undefined)).toBe(false);
+  });
+});
+
 describe('ageGroupOf', () => {
-  const { childMaxAge, olderMinAge } = AGE_GROUP_CONFIG;
-
-  it('is null without a birth year or with one that cannot be right', () => {
-    expect(ageGroupOf(null, NOW)).toBeNull();
-    expect(ageGroupOf(YEAR + 1, NOW)).toBeNull();
-    expect(ageGroupOf(YEAR - AGE_GROUP_CONFIG.maxAgeYears - 1, NOW)).toBeNull();
-    expect(ageGroupOf(1960.5, NOW)).toBeNull();
-  });
-
-  it('a child up to 11 — counting someone who may still be 11 this year', () => {
-    expect(ageGroupOf(YEAR, NOW)).toBe('child');
-    // Born 2014: 11 before their birthday this year, 12 after — a child.
-    expect(ageGroupOf(YEAR - childMaxAge - 1, NOW)).toBe('child');
-    // Born 2013: 12 or 13 — not a child.
-    expect(ageGroupOf(YEAR - childMaxAge - 2, NOW)).toBe('adult');
-  });
-
-  it('an older adult from 65 — counting someone who turns 65 this year', () => {
-    // Born 1961: 64 or 65 — older.
-    expect(ageGroupOf(YEAR - olderMinAge, NOW)).toBe('older');
-    // Born 1962: 63 or 64 — not yet.
-    expect(ageGroupOf(YEAR - olderMinAge + 1, NOW)).toBe('adult');
-    expect(ageGroupOf(YEAR - AGE_GROUP_CONFIG.maxAgeYears, NOW)).toBe('older');
-  });
-
-  it('uses the Hong Kong year, whatever the phone’s timezone', () => {
-    // 31 Dec 2026, 20:00 UTC is already 1 Jan 2027 in Hong Kong.
-    const hkNewYear = Date.UTC(2026, 11, 31, 20);
-    expect(ageGroupOf(2027 - AGE_GROUP_CONFIG.olderMinAge, hkNewYear)).toBe('older');
-    expect(isValidBirthYear(2027, hkNewYear)).toBe(true);
+  it('a child under 12, adults from 12 (teenagers too), older adults from 65', () => {
+    expect(ageGroupOf(null)).toBeNull();
+    expect(ageGroupOf('child')).toBe('child');
+    expect(ageGroupOf('teen')).toBe('adult');
+    expect(ageGroupOf('adult')).toBe('adult');
+    expect(ageGroupOf('older')).toBe('older');
   });
 });
 
 describe('ageGroupFor', () => {
-  it('no birth year: an adult, or the age group carried from an earlier answer', () => {
-    expect(ageGroupFor(DEFAULT_ALERT_PERSON, NOW)).toBe('adult');
-    expect(ageGroupFor(person({ assumedAgeGroup: 'older' }), NOW)).toBe('older');
+  it('no age range: an adult, or the age group carried from an earlier answer', () => {
+    expect(ageGroupFor(DEFAULT_ALERT_PERSON)).toBe('adult');
+    expect(ageGroupFor(person({ assumedAgeGroup: 'older' }))).toBe('older');
   });
 
-  it('a birth year wins over an assumed age group', () => {
-    expect(ageGroupFor(person({ birthYear: 1990, assumedAgeGroup: 'older' }), NOW)).toBe('adult');
+  it('a picked range wins over an assumed age group', () => {
+    expect(ageGroupFor(person({ ageBand: 'adult', assumedAgeGroup: 'older' }))).toBe('adult');
   });
 });
 
 describe('sensitivityOf', () => {
   it.each([
-    ['an adult without asthma', person({ birthYear: 1990 }), 'general'],
-    ['a child', person({ birthYear: 2018 }), 'sensitive'],
-    ['an older adult', person({ birthYear: 1950 }), 'sensitive'],
-    ['an adult with asthma', person({ birthYear: 1990, hasAsthma: true }), 'sensitive'],
-    ['an older adult with asthma', person({ birthYear: 1950, hasAsthma: true }), 'sensitive'],
+    ['an adult without asthma', person({ ageBand: 'adult' }), 'general'],
+    ['a teenager', person({ ageBand: 'teen' }), 'general'],
+    ['a child', person({ ageBand: 'child' }), 'sensitive'],
+    ['an older adult', person({ ageBand: 'older' }), 'sensitive'],
+    ['an adult with asthma', person({ ageBand: 'adult', hasAsthma: true }), 'sensitive'],
+    ['an older adult with asthma', person({ ageBand: 'older', hasAsthma: true }), 'sensitive'],
     ['nobody in particular', DEFAULT_ALERT_PERSON, 'general'],
   ] as const)('%s: %s for both hazards', (_name, p, expected) => {
-    HAZARD_KINDS.forEach(hazard => expect(sensitivityOf(p, hazard, NOW)).toBe(expected));
-    expect(isMoreAtRisk(p, NOW)).toBe(expected === 'sensitive');
+    HAZARD_KINDS.forEach(hazard => expect(sensitivityOf(p, hazard)).toBe(expected));
+    expect(isMoreAtRisk(p)).toBe(expected === 'sensitive');
   });
 });
 
@@ -84,14 +111,14 @@ describe('adviceLevelOf', () => {
   const sensitive = person({ hasAsthma: true });
 
   it('moves a sensitive person’s level up by one, capped at 5', () => {
-    expect(adviceLevelOf(3, sensitive, 'aqhi', NOW)).toBe(4);
-    expect(adviceLevelOf(5, sensitive, 'aqhi', NOW)).toBe(5);
-    expect(adviceLevelOf(3, DEFAULT_ALERT_PERSON, 'aqhi', NOW)).toBe(3);
+    expect(adviceLevelOf(3, sensitive, 'aqhi')).toBe(4);
+    expect(adviceLevelOf(5, sensitive, 'aqhi')).toBe(5);
+    expect(adviceLevelOf(3, DEFAULT_ALERT_PERSON, 'aqhi')).toBe(3);
   });
 
   it('leaves level 1 alone (calm air, no heat caution — cold days included) and no reading', () => {
-    expect(adviceLevelOf(1, sensitive, 'heat', NOW)).toBe(1);
-    expect(adviceLevelOf(null, sensitive, 'heat', NOW)).toBeNull();
+    expect(adviceLevelOf(1, sensitive, 'heat')).toBe(1);
+    expect(adviceLevelOf(null, sensitive, 'heat')).toBeNull();
   });
 });
 

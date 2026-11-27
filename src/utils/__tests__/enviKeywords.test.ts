@@ -44,14 +44,14 @@ const hkNoon = (month: number) => Date.UTC(2026, month - 1, 15, 4);
 const SUMMER = hkNoon(8);
 const WINTER = hkNoon(1);
 
-// The six kinds of people (birth years for 2026).
+// The six kinds of people.
 const PEOPLE: Record<string, Partial<AlertPerson>> = {
   adult: {},
   adultAsthma: { hasAsthma: true },
-  child: { birthYear: 2018 },
-  childAsthma: { birthYear: 2018, hasAsthma: true },
-  older: { birthYear: 1950 },
-  olderAsthma: { birthYear: 1950, hasAsthma: true },
+  child: { ageBand: 'child' },
+  childAsthma: { ageBand: 'child', hasAsthma: true },
+  older: { ageBand: 'older' },
+  olderAsthma: { ageBand: 'older', hasAsthma: true },
 };
 
 const adviceFor = (
@@ -156,11 +156,11 @@ describe('adviceCaseOf', () => {
 
   it('moves a sensitive person’s levels, never the index', () => {
     // Older adult, Caution heat and Moderate air: advice levels 3 and 3.
-    expect(adviceLevelsFor({ heat: 30, aqhi: 5 }, { birthYear: 1950, hasAsthma: false }, SUMMER)).toEqual({
+    expect(adviceLevelsFor({ heat: 30, aqhi: 5 }, { ageBand: 'older', hasAsthma: false })).toEqual({
       heat: 3,
       aqhi: 3,
     });
-    expect(adviceCaseOf(adviceLevelsFor({ heat: 30, aqhi: 5 }, DEFAULT_ALERT_PERSON, SUMMER))).toBe('both');
+    expect(adviceCaseOf(adviceLevelsFor({ heat: 30, aqhi: 5 }, DEFAULT_ALERT_PERSON))).toBe('both');
     expect(keywords(30, 5, SUMMER, PEOPLE.older, 'indoors').actions).toEqual([
       'airConOn',
       'windowsClosed',
@@ -328,7 +328,7 @@ describe('enviKeywordsFor — every situation', () => {
           HEAT.forEach(heat =>
             AQHI.forEach(aqhi => {
               const advice = adviceFor(person, context);
-              const levels = adviceLevelsFor({ heat, aqhi }, advice.person, nowMs);
+              const levels = adviceLevelsFor({ heat, aqhi }, advice.person);
               check(enviKeywordsFor({ heat, aqhi }, nowMs, advice), (levels.aqhi ?? 0) >= 2, context);
             }),
           ),

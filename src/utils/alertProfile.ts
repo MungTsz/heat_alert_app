@@ -25,7 +25,7 @@ import {
   PLACE_ALERT_SUMMARY_COPY,
 } from '../config/alertCopy';
 import { rankOfLevel } from './hazardLevels';
-import { ageGroupFor, ageGroupOf, isValidBirthYear, sensitivityOf } from './personGroup';
+import { ageBandLabel, ageGroupFor, isAgeBand, sensitivityOf } from './personGroup';
 import { StoredAlertProfile, migrateStoredProfile } from './profileMigration';
 
 // ---- Person ----------------------------------------------------------------
@@ -33,27 +33,22 @@ import { StoredAlertProfile, migrateStoredProfile } from './profileMigration';
 // Just the AlertPerson answers of a profile (or detail item), with the
 // assumed age group only when there is one.
 export const personOf = (person: AlertPerson): AlertPerson => ({
-  birthYear: person.birthYear,
+  ageBand: person.ageBand,
   hasAsthma: person.hasAsthma,
   ...(person.assumedAgeGroup ? { assumedAgeGroup: person.assumedAgeGroup } : {}),
 });
 
-// A valid person: a birth year the question would accept (anything else is
-// "not given"), a real yes / no for asthma.
-export const normalizePerson = (
-  person: Partial<AlertPerson> | undefined,
-  nowMs: number = Date.now(),
-): AlertPerson => {
-  const year = person?.birthYear;
-  return personOf({
-    birthYear: typeof year === 'number' && isValidBirthYear(year, nowMs) ? year : null,
+// A valid person: one of today's age ranges (anything else is "not
+// given"), a real yes / no for asthma.
+export const normalizePerson = (person: Partial<AlertPerson> | undefined): AlertPerson =>
+  personOf({
+    ageBand: isAgeBand(person?.ageBand) ? person.ageBand : null,
     hasAsthma: person?.hasAsthma === true,
     assumedAgeGroup: person?.assumedAgeGroup,
   });
-};
 
 export const samePerson = (a: AlertPerson, b: AlertPerson): boolean =>
-  a.birthYear === b.birthYear &&
+  a.ageBand === b.ageBand &&
   a.hasAsthma === b.hasAsthma &&
   a.assumedAgeGroup === b.assumedAgeGroup;
 
@@ -76,28 +71,25 @@ export const resolveAlertProfile = (
   };
   // Re-checked rather than spread, so a stray field can't slip through.
   delete profile.assumedAgeGroup;
-  const next: PlaceAlertProfile = { ...profile, ...normalizePerson(migrated, nowMs) };
+  const next: PlaceAlertProfile = { ...profile, ...normalizePerson(migrated) };
   if (!next.needsReview) delete next.needsReview;
   return next;
 };
 
 // Saving a profile is the check its needsReview asked for, so the flag goes
 // — and with it the age group assumed from an earlier answer: whether or
-// not a birth year was given, the answers are now the person's own. An
+// not an age range was picked, the answers are now the person's own. An
 // Advanced level that is now the same as the answers' own is dropped too
-// (a birth year can make a level kept from an earlier answer the
+// (an age range can make a level kept from an earlier answer the
 // suggested one), so "follows the answers" keeps one representation.
-export const withoutReview = (
-  profile: PlaceAlertProfile,
-  nowMs: number = Date.now(),
-): PlaceAlertProfile => {
+export const withoutReview = (profile: PlaceAlertProfile): PlaceAlertProfile => {
   const confirmed: PlaceAlertProfile = { ...profile };
   delete confirmed.needsReview;
   delete confirmed.assumedAgeGroup;
   return HAZARD_KINDS.reduce(
     (next, hazard) =>
-      next.levelOverride?.[hazard] === personAlertLevelFor(next, hazard, nowMs)
-        ? withAlertLevel(next, hazard, null, nowMs)
+      next.levelOverride?.[hazard] === personAlertLevelFor(next, hazard)
+        ? withAlertLevel(next, hazard, null)
         : next,
     confirmed,
   );
@@ -165,19 +157,13 @@ export const withPerson = (profile: PlaceAlertProfile, person: AlertPerson): Pla
 // adult's, or one level earlier for anyone sensitive to that hazard (a
 // child, an older adult, anyone with asthma) — the same step their advice
 // moves by (personGroup.adviceLevelOf).
-export const personAlertLevelFor = (
-  person: AlertPerson,
-  hazard: HazardKind,
-  nowMs: number = Date.now(),
-): string => PERSON_ALERT_LEVELS[sensitivityOf(person, hazard, nowMs)][hazard];
+export const personAlertLevelFor = (person: AlertPerson, hazard: HazardKind): string =>
+  PERSON_ALERT_LEVELS[sensitivityOf(person, hazard)][hazard];
 
 // The level this place starts alerting at: the Advanced override if set,
 // otherwise its answers' level.
-export const alertLevelFor = (
-  profile: PlaceAlertProfile,
-  hazard: HazardKind,
-  nowMs: number = Date.now(),
-): string => profile.levelOverride?.[hazard] ?? personAlertLevelFor(profile, hazard, nowMs);
+export const alertLevelFor = (profile: PlaceAlertProfile, hazard: HazardKind): string =>
+  profile.levelOverride?.[hazard] ?? personAlertLevelFor(profile, hazard);
 
 export const hasLevelOverride = (profile: PlaceAlertProfile, hazard: HazardKind): boolean =>
   profile.levelOverride?.[hazard] !== undefined;
@@ -191,10 +177,9 @@ export const withAlertLevel = (
   profile: PlaceAlertProfile,
   hazard: HazardKind,
   level: string | null,
-  nowMs: number = Date.now(),
 ): PlaceAlertProfile => {
   const levelOverride: Record<string, string> = { ...profile.levelOverride };
-  if (level === null || level === personAlertLevelFor(profile, hazard, nowMs)) {
+  if (level === null || level === personAlertLevelFor(profile, hazard)) {
     delete levelOverride[hazard];
   } else {
     levelOverride[hazard] = level;
@@ -217,23 +202,17 @@ export const withoutLevelOverrides = (profile: PlaceAlertProfile): PlaceAlertPro
 
 // "Heat index Danger · Air quality Very High" — the levels this profile
 // alerts at, overrides included, for a collapsed settings row.
-export const summarizeAlertLevels = (
-  profile: PlaceAlertProfile,
-  nowMs: number = Date.now(),
-): string =>
+export const summarizeAlertLevels = (profile: PlaceAlertProfile): string =>
   HAZARD_KINDS.some(h => profile.hazards[h])
     ? HAZARD_KINDS.map(h =>
         profile.hazards[h]
-          ? LEVEL_SUMMARY_COPY.level(HAZARD_COPY[h].name, alertLevelFor(profile, h, nowMs))
+          ? LEVEL_SUMMARY_COPY.level(HAZARD_COPY[h].name, alertLevelFor(profile, h))
           : LEVEL_SUMMARY_COPY.off(HAZARD_COPY[h].name),
       ).join(LEVEL_SUMMARY_COPY.separator)
     : LEVEL_SUMMARY_COPY.allOff;
 
-export const alertRankFor = (
-  profile: PlaceAlertProfile,
-  hazard: HazardKind,
-  nowMs: number = Date.now(),
-): number => rankOfLevel(hazard, alertLevelFor(profile, hazard, nowMs));
+export const alertRankFor = (profile: PlaceAlertProfile, hazard: HazardKind): number =>
+  rankOfLevel(hazard, alertLevelFor(profile, hazard));
 
 export const urgentRankFor = (hazard: HazardKind): number =>
   rankOfLevel(hazard, URGENT_LEVELS[hazard]);
@@ -245,12 +224,8 @@ export const alertEventKey = (placeId: string, hazard: HazardKind): string =>
 
 // Which push advice sentence fits one person for one hazard: asthma's when
 // they have it (and asthma counts for that hazard), else their age group's.
-export const adviceGroupFor = (
-  person: AlertPerson,
-  hazard: HazardKind,
-  nowMs: number = Date.now(),
-): AdviceGroup => {
-  const asked = new Set<AdviceGroup>([AGE_GROUP_ADVICE_GROUP[ageGroupFor(person, nowMs)]]);
+export const adviceGroupFor = (person: AlertPerson, hazard: HazardKind): AdviceGroup => {
+  const asked = new Set<AdviceGroup>([AGE_GROUP_ADVICE_GROUP[ageGroupFor(person)]]);
   if (person.hasAsthma && SENSITIVITY_CONFIG.asthma[hazard] !== 'general') asked.add('asthma');
   return ADVICE_GROUP_PRECEDENCE.find(group => asked.has(group)) ?? 'general';
 };
@@ -258,30 +233,27 @@ export const adviceGroupFor = (
 // ---- Summaries -------------------------------------------------------------
 
 // "Older adult · Asthma", "Adult" — who the app takes the person to be.
-export const summarizePerson = (person: AlertPerson, nowMs: number = Date.now()): string =>
+export const summarizePerson = (person: AlertPerson): string =>
   [
-    AGE_GROUP_COPY[ageGroupFor(person, nowMs)].label,
+    AGE_GROUP_COPY[ageGroupFor(person)].label,
     ...(person.hasAsthma ? [PERSON_SUMMARY_COPY.asthma] : []),
   ].join(PERSON_SUMMARY_COPY.partSeparator);
 
-// "Born 1958", or that no year was given — the answer the age group comes
-// from, so a wrong group can be traced to it.
-export const summarizeBirthYear = (person: AlertPerson, nowMs: number = Date.now()): string =>
-  ageGroupOf(person.birthYear, nowMs) !== null && person.birthYear !== null
-    ? PERSON_SUMMARY_COPY.born(person.birthYear)
-    : PERSON_SUMMARY_COPY.noBirthYear;
+// "Age 65 or over", or that no age was given — the answer the age group
+// comes from, so a group can be traced to it (12-17 gives "Adult").
+export const summarizeAgeBand = (person: AlertPerson): string =>
+  person.ageBand !== null
+    ? PERSON_SUMMARY_COPY.age(ageBandLabel(person.ageBand))
+    : PERSON_SUMMARY_COPY.noAge;
 
 // One line for a place card, e.g. "Older adult · Asthma · For family or
 // others", "Alerts off" when both hazards are switched off, or a request to
 // check answers converted from earlier questions.
-export const summarizeAlertProfile = (
-  profile: PlaceAlertProfile,
-  nowMs: number = Date.now(),
-): string => {
+export const summarizeAlertProfile = (profile: PlaceAlertProfile): string => {
   if (!HAZARD_KINDS.some(h => profile.hazards[h])) return PLACE_ALERT_SUMMARY_COPY.off;
   if (profile.needsReview) return PLACE_ALERT_SUMMARY_COPY.needsReview;
   return PLACE_ALERT_SUMMARY_COPY.summary(
-    summarizePerson(profile, nowMs),
+    summarizePerson(profile),
     CARING_FOR_COPY[profile.caringFor],
   );
 };

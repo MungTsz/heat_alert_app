@@ -2,6 +2,7 @@
 import {
   AdviceGroup,
   AlertPerson,
+  AgeBand,
   AgeGroup,
   HazardKind,
   PlaceAlertProfile,
@@ -18,10 +19,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 // How often the engine re-checks while the app is open.
 export const ALERT_CHECK_INTERVAL_MS = 5 * MINUTE_MS;
 
-// How the app tells children, adults and older adults apart from a birth
-// year (utils/personGroup.ts). Only the year is asked, so someone's exact
-// age is one of two numbers; each boundary takes the more careful one (a
-// possible 11-year-old is a child, a possible 65-year-old is older).
+// Where children, adults and older adults start (utils/personGroup.ts).
 // HKO's and EPD's advice names children and older adults without fixed
 // ages — these boundaries need a public-health review before release.
 export const AGE_GROUP_CONFIG = {
@@ -29,9 +27,22 @@ export const AGE_GROUP_CONFIG = {
   childMaxAge: 11,
   // Older adults: this age and up.
   olderMinAge: 65,
-  // Birth years accepted by the question: this many years back, to this year.
-  maxAgeYears: 120,
 };
+
+// The age ranges the About you question offers, youngest first (that is
+// the order shown). Each range's age group comes from its ages, and a test
+// holds that no range straddles a group boundary and that the ranges cover
+// every age with no gap or overlap. maxAge null = "or over". Teenagers get
+// their own range only so they don't have to pick an adults' one — their
+// advice is an adult's.
+// Where the teen range ends: 18, Hong Kong's age of majority.
+const ADULT_BAND_MIN_AGE = 18;
+export const AGE_BAND_CONFIG: readonly { band: AgeBand; minAge: number; maxAge: number | null }[] = [
+  { band: 'child', minAge: 0, maxAge: AGE_GROUP_CONFIG.childMaxAge },
+  { band: 'teen', minAge: AGE_GROUP_CONFIG.childMaxAge + 1, maxAge: ADULT_BAND_MIN_AGE - 1 },
+  { band: 'adult', minAge: ADULT_BAND_MIN_AGE, maxAge: AGE_GROUP_CONFIG.olderMinAge - 1 },
+  { band: 'older', minAge: AGE_GROUP_CONFIG.olderMinAge, maxAge: null },
+];
 
 // How much more care a person needs with each hazard than a general adult.
 // Children and older adults (EPD's and HKO's own groups) and anyone with
@@ -182,11 +193,11 @@ export const CURRENT_LOCATION_PLACE_ID = 'current';
 
 export const HAZARD_KINDS: readonly HazardKind[] = ['heat', 'aqhi'];
 
-// What applies when a question is skipped: no birth year (an adult) and no
+// What applies when a question is skipped: no age range (an adult) and no
 // asthma — the least careful answers, so a skipped question never makes
 // alerts come earlier than someone asked for.
 export const DEFAULT_ALERT_PERSON: AlertPerson = {
-  birthYear: null,
+  ageBand: null,
   hasAsthma: false,
 };
 

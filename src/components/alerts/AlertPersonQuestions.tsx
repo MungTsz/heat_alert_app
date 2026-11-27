@@ -1,8 +1,8 @@
 // src/components/alerts/AlertPersonQuestions.tsx
-import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { AlertPerson } from '../../types/alerts';
-import { AGE_GROUP_CONFIG } from '../../config/alertConfig';
+import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { AgeBand, AlertPerson } from '../../types/alerts';
+import { AGE_BAND_CONFIG } from '../../config/alertConfig';
 import {
   AGE_GROUP_COPY,
   PERSON_QUESTION_COPY,
@@ -11,8 +11,9 @@ import {
 import { ALERT_UI } from '../../config/alertUiConfig';
 import { formatLevelWithRange } from '../../utils/hazardLevels';
 import { personAlertLevelFor } from '../../utils/alertProfile';
-import { ageGroupOf, hkYearOf, isValidBirthYear } from '../../utils/personGroup';
+import { ageBandLabel, ageGroupOf } from '../../utils/personGroup';
 import SegmentedControl from '../SegmentedControl';
+import OptionCard from './OptionCard';
 
 type Props = {
   person: AlertPerson;
@@ -28,61 +29,51 @@ const YES_NO_OPTIONS: { value: YesNo; label: string }[] = [
   { value: 'no', label: PERSON_QUESTION_COPY.no },
 ];
 
-// A four-digit year.
-const YEAR_DIGITS = 4;
+// Every answer to the age question, youngest first, then the skip answer
+// (null) last — built from the config so a retuned range shows at once.
+const AGE_OPTIONS: { value: AgeBand | null; label: string }[] = [
+  ...AGE_BAND_CONFIG.map(({ band }) => ({ value: band, label: ageBandLabel(band) })),
+  { value: null, label: PERSON_QUESTION_COPY.preferNotToSay },
+];
 
-// A new birth year. Giving one ends any age group assumed from an earlier
-// answer; clearing it keeps the assumption until the person confirms.
-const withBirthYear = (person: AlertPerson, birthYear: number | null): AlertPerson => {
-  const next: AlertPerson = { birthYear, hasAsthma: person.hasAsthma };
-  return birthYear === null && person.assumedAgeGroup
+// A new age range. Picking one ends any age group assumed from an earlier
+// answer; "Prefer not to say" keeps the assumption until the person
+// confirms.
+const withAgeBand = (person: AlertPerson, ageBand: AgeBand | null): AlertPerson => {
+  const next: AlertPerson = { ageBand, hasAsthma: person.hasAsthma };
+  return ageBand === null && person.assumedAgeGroup
     ? { ...next, assumedAgeGroup: person.assumedAgeGroup }
     : next;
 };
 
-// The two About you questions — birth year and asthma — shared by
+// The two About you questions — age range and asthma — shared by
 // first-launch onboarding, the About you sheet and a place's alert sheet,
-// so they read the same everywhere. Only facts are asked: the app works out
-// the age group itself and shows it, so a wrong year is easy to spot. Both
-// can be skipped: a blank year means an adult, and "No" is preselected.
+// so they read the same everywhere. Only facts are asked: the person picks
+// plain ages, never a label like "older adult", and the app shows the group
+// it works out, so a wrong pick is easy to spot. Both can be skipped:
+// "Prefer not to say" means an adult, and "No" is preselected.
 const AlertPersonQuestions = ({ person, onChange, voice }: Props) => {
   const copy = PERSON_QUESTION_COPY[voice];
-  const nowMs = Date.now();
-  const newest = hkYearOf(nowMs);
-  const oldest = newest - AGE_GROUP_CONFIG.maxAgeYears;
-  // Typed text, kept apart from the saved year so a half-typed "19" isn't
-  // thrown away; only a complete, believable year reaches the answers.
-  const [text, setText] = useState(person.birthYear === null ? '' : String(person.birthYear));
-  const typedYear = text.length === YEAR_DIGITS ? Number(text) : null;
-  const invalid = text.length > 0 && (typedYear === null || !isValidBirthYear(typedYear, nowMs));
-  const ageGroup = ageGroupOf(person.birthYear, nowMs);
-
-  const onYearText = (value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, YEAR_DIGITS);
-    setText(digits);
-    const year = digits.length === YEAR_DIGITS ? Number(digits) : null;
-    const valid = year !== null && isValidBirthYear(year, nowMs) ? year : null;
-    if (valid !== person.birthYear) onChange(withBirthYear(person, valid));
-  };
+  const ageGroup = ageGroupOf(person.ageBand);
 
   return (
     <View>
-      <Text style={styles.question}>{copy.birthYear}</Text>
-      <Text style={styles.hint}>{copy.birthYearHint}</Text>
-      <TextInput
-        style={[styles.yearInput, invalid && styles.yearInputInvalid]}
-        value={text}
-        onChangeText={onYearText}
-        placeholder={PERSON_QUESTION_COPY.birthYearPlaceholder}
-        placeholderTextColor={ALERT_UI.mutedTextColor}
-        keyboardType="number-pad"
-        maxLength={YEAR_DIGITS}
-        accessibilityLabel={copy.birthYear}
-        accessibilityHint={copy.birthYearHint}
-      />
-      {invalid ? (
-        <Text style={styles.error}>{PERSON_QUESTION_COPY.invalidBirthYear(oldest, newest)}</Text>
-      ) : ageGroup !== null ? (
+      <Text style={styles.question}>{copy.age}</Text>
+      <Text style={styles.hint}>{copy.ageHint}</Text>
+      <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={copy.age}>
+        {AGE_OPTIONS.map(option => (
+          <OptionCard
+            key={option.value ?? 'none'}
+            label={option.label}
+            kind="radio"
+            selected={person.ageBand === option.value}
+            onPress={() => {
+              if (option.value !== person.ageBand) onChange(withAgeBand(person, option.value));
+            }}
+          />
+        ))}
+      </View>
+      {ageGroup !== null ? (
         <Text style={styles.result}>
           {PERSON_QUESTION_COPY.ageGroupResult(AGE_GROUP_COPY[ageGroup].label)}
         </Text>
@@ -106,8 +97,8 @@ const AlertPersonQuestions = ({ person, onChange, voice }: Props) => {
           learning the levels before any alert arrives. */}
       <Text style={styles.result}>
         {PROFILE_EDITOR_COPY.levelsResult(
-          formatLevelWithRange('heat', personAlertLevelFor(person, 'heat', nowMs)),
-          formatLevelWithRange('aqhi', personAlertLevelFor(person, 'aqhi', nowMs)),
+          formatLevelWithRange('heat', personAlertLevelFor(person, 'heat')),
+          formatLevelWithRange('aqhi', personAlertLevelFor(person, 'aqhi')),
         )}
       </Text>
     </View>
@@ -118,19 +109,7 @@ const styles = StyleSheet.create({
   question: { fontSize: 16, fontWeight: '700', color: '#222', marginTop: 12 },
   nextQuestion: { marginTop: 24 },
   hint: { fontSize: 12, lineHeight: 17, color: ALERT_UI.mutedTextColor, marginTop: 6 },
-  yearInput: {
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: ALERT_UI.optionBorderColor,
-    borderRadius: ALERT_UI.optionRadius,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: '#222',
-    minHeight: ALERT_UI.inputMinHeight,
-  },
-  yearInputInvalid: { borderColor: ALERT_UI.errorColor },
-  error: { fontSize: 12, lineHeight: 17, color: ALERT_UI.errorColor, marginTop: 6 },
+  options: { marginTop: 10, gap: ALERT_UI.optionGap },
   segment: { marginTop: 10 },
   result: {
     fontSize: 13,

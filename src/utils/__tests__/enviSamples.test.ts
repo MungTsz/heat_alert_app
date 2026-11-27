@@ -26,7 +26,7 @@ describe('ENVI_SAMPLES', () => {
   it('covers all six kinds of people, and an age group assumed from an earlier answer', () => {
     const kinds = new Set(
       ENVI_SAMPLES.filter(s => !s.advice.person.assumedAgeGroup).map(
-        s => `${ageGroupFor(s.advice.person, s.nowMs)}${s.advice.person.hasAsthma ? '+asthma' : ''}`,
+        s => `${ageGroupFor(s.advice.person)}${s.advice.person.hasAsthma ? '+asthma' : ''}`,
       ),
     );
     ['adult', 'adult+asthma', 'child', 'child+asthma', 'older', 'older+asthma'].forEach(kind =>
@@ -37,7 +37,7 @@ describe('ENVI_SAMPLES', () => {
 
   it('covers every way the hazards combine, and every contradiction resolved', () => {
     const cases = new Set(
-      ENVI_SAMPLES.map(s => adviceCaseOf(adviceLevelsFor(s.current, s.advice.person, s.nowMs))),
+      ENVI_SAMPLES.map(s => adviceCaseOf(adviceLevelsFor(s.current, s.advice.person))),
     );
     (['calm', 'single', 'both', 'dual'] as const).forEach(c => expect(cases.has(c)).toBe(true));
     // Each conflict rule shows in at least one sample: its resolving tile on

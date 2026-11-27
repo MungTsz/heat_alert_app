@@ -4,24 +4,32 @@ import type { AqhiLevel, HeatLevel } from './settings';
 // The two peer hazards every alert feature must treat the same way.
 export type HazardKind = 'heat' | 'aqhi';
 
-// Age group, worked out by the app from a birth year (utils/personGroup.ts)
-// — never picked by the user, so nobody has to judge whether they count as
-// "older" (older adults rarely see themselves that way). The boundaries
-// live in alertConfig.ts (AGE_GROUP_CONFIG).
+// Age group, worked out by the app from the age range picked
+// (utils/personGroup.ts) — the person picks plain ages ("65 or over"),
+// never a label, so nobody has to judge whether they count as "older"
+// (older adults rarely see themselves that way). Boundaries in
+// alertConfig.ts (AGE_GROUP_CONFIG).
 export type AgeGroup = 'child' | 'adult' | 'older';
 
+// The age ranges the About you question offers (ages in alertConfig's
+// AGE_BAND_CONFIG; labels are built from those ages). Stored, so the ids
+// are stable names rather than numbers — the ages behind them can be
+// retuned. Two ranges can give the same AgeGroup (12-17 and 18-64 are both
+// adults): a teenager shouldn't have to pick "18-64".
+export type AgeBand = 'child' | 'teen' | 'adult' | 'older';
+
 // Whoever a profile is about — the phone's owner (About you) or the person
-// at a place. Only two facts are asked: the birth year and asthma. Health
+// at a place. Only two facts are asked: the age range and asthma. Health
 // data: kept on the phone only (see BookmarkEntry.alertProfile).
 export type AlertPerson = {
-  // null = not given (the question can be skipped): treated as an adult.
-  birthYear: number | null;
+  // null = "Prefer not to say" (the question can be skipped): an adult.
+  ageBand: AgeBand | null;
   // An extra condition on top of any age group ("older adult + asthma").
   hasAsthma: boolean;
-  // Carried over from an answer saved before the birth-year question
-  // ("Older adult (65+)", a place's "Child"): the age group assumed until a
-  // birth year is given or the person confirms their details. Present only
-  // on converted profiles and message-log items (profileMigration).
+  // Carried over from an answer saved before the age question ("Older
+  // adult (65+)", a place's "Child"): the age group assumed until an age
+  // range is picked or the person confirms their details. Present only on
+  // converted profiles and message-log items (profileMigration).
   assumedAgeGroup?: AgeGroup;
 };
 
@@ -50,7 +58,7 @@ export type PlaceAlertProfile = AlertPerson & {
   // resolvePlaceAlertProfile().
   followsAboutYou?: boolean;
   // The answers were converted from an earlier set of questions: an age
-  // group is only assumed (no birth year yet), or an earlier, more careful
+  // group is only assumed (no age range yet), or an earlier, more careful
   // level was kept under Advanced. The person is asked to check them once;
   // saving the profile clears it. Present only when true.
   needsReview?: boolean;

@@ -57,7 +57,7 @@ import { DEFAULT_MAP_LAYER_CONFIG } from '../config/mapLayerConfig';
 import { isPraiseConfigured } from '../config/praiseConfig';
 import { pickForecastHazard } from '../utils/forecastHazard';
 import { homeAdviceFor } from '../utils/homeAdvice';
-import { personOf, summarizeBirthYear, summarizePerson } from '../utils/alertProfile';
+import { personOf, summarizeAgeBand, summarizePerson } from '../utils/alertProfile';
 import { EnviAdviceFor } from '../utils/enviKeywords';
 import { HazardReadings, getEnviLevel } from '../utils/enviUtils';
 import { todaysPeakLevel } from '../utils/enviPeak';
@@ -324,7 +324,7 @@ const HomeScreen = () => {
           located.clearOverride();
           setForYouOpen(false);
         }}
-        detailsSummary={[summarizePerson(aboutYou), summarizeBirthYear(aboutYou)].join(
+        detailsSummary={[summarizePerson(aboutYou), summarizeAgeBand(aboutYou)].join(
           PERSON_SUMMARY_COPY.partSeparator,
         )}
         onChangeDetails={() => {

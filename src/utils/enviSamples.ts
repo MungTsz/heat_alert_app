@@ -77,14 +77,14 @@ const HEAT_DANGER = { heat: 45, aqhi: 2 };
 // Heat index Extreme Caution (level 3) on a clean-air day.
 const HOT = { heat: 35, aqhi: 2 };
 
-// The six kinds of people (birth years for 2026, the samples' year), and an
-// older adult converted from the earlier "Older adult (65+)" answer.
+// The six kinds of people, and an older adult converted from the earlier
+// "Older adult (65+)" answer.
 const ADULT: Partial<AlertPerson> = {};
 const ADULT_ASTHMA: Partial<AlertPerson> = { hasAsthma: true };
-const CHILD: Partial<AlertPerson> = { birthYear: 2018 };
-const CHILD_ASTHMA: Partial<AlertPerson> = { birthYear: 2018, hasAsthma: true };
-const OLDER: Partial<AlertPerson> = { birthYear: 1950 };
-const OLDER_ASTHMA: Partial<AlertPerson> = { birthYear: 1950, hasAsthma: true };
+const CHILD: Partial<AlertPerson> = { ageBand: 'child' };
+const CHILD_ASTHMA: Partial<AlertPerson> = { ageBand: 'child', hasAsthma: true };
+const OLDER: Partial<AlertPerson> = { ageBand: 'older' };
+const OLDER_ASTHMA: Partial<AlertPerson> = { ageBand: 'older', hasAsthma: true };
 const ASSUMED_OLDER: Partial<AlertPerson> = { assumedAgeGroup: 'older' };
 
 export const ENVI_SAMPLES: EnviSample[] = [
@@ -299,11 +299,11 @@ export const ENVI_SAMPLES: EnviSample[] = [
     { nowMs: WINTER, advice: forPerson(ADULT_ASTHMA, 'outdoors') },
   ),
 
-  // Converted from an earlier answer: "Older adult (65+)", no birth year.
+  // Converted from an earlier answer: "Older adult (65+)", no age range.
   sample(
     'assumed-older',
-    'Earlier answer "Older adult", no birth year yet',
-    'Treated as an older adult until they add a birth year or confirm; the sheet asks for their age.',
+    'Earlier answer "Older adult", no age range yet',
+    'Treated as an older adult until they pick an age range or confirm; the sheet asks for their age.',
     HOT,
     { advice: forPerson(ASSUMED_OLDER, 'indoors') },
   ),
@@ -334,9 +334,9 @@ export const describeEnviSample = (s: EnviSample): string => {
     `Line: ${enviSummaryFor(s.current, s.nowMs) ?? '(none)'}`,
   ];
   if (personal) {
-    const levels = adviceLevelsFor(s.current, s.advice.person, s.nowMs);
+    const levels = adviceLevelsFor(s.current, s.advice.person);
     lines.push(
-      forYouLineFor(s.advice, s.nowMs),
+      forYouLineFor(s.advice),
       `Advice levels: heat ${levels.heat ?? '--'}, AQHI ${levels.aqhi ?? '--'} (${adviceCaseOf(levels)})`,
     );
   }
@@ -345,7 +345,7 @@ export const describeEnviSample = (s: EnviSample): string => {
     `${ENVI_COPY.moreLink}: ${personal ? 'shown' : 'hidden'}`,
   );
   if (warnings.length > 0) lines.push(`Health risk: ${warnings.join(' / ')}`);
-  if (personal) lines.push(basedOnFor(s.advice, s.nowMs));
+  if (personal) lines.push(basedOnFor(s.advice));
   if (s.liveAdvice) lines.push(`Alert advice: ${s.liveAdvice}`);
   sheetActions.forEach(id => lines.push(`- ${ENVI_ACTION_COPY[id].sentence}`));
   if (!s.trackingOn) lines.push(`Bottom: ${ENVI_FOR_YOU_COPY.trackingHint}`);

@@ -87,7 +87,7 @@ export const readLastKnownLocation = (
 // log for a few days, so they are converted as they are read.
 export const readMessageLog = (): Promise<AlertMessageRecord[]> =>
   readJson<AlertMessageRecord[]>(MESSAGE_LOG_KEY, []).then(records =>
-    records.map(record => ({ ...record, items: record.items.map(migrateStoredDetailItem) })),
+    records.map(record => ({ ...record, items: record.items.map(item => migrateStoredDetailItem(item)) })),
   );
 
 // Newest first, trimmed by count and age.

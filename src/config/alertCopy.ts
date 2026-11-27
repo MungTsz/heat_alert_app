@@ -15,7 +15,7 @@ import { MapLayer } from '../types/mapSettings';
 // AQHI/HKHI in titles), lead with the action, say "expected" for forecasts,
 // no exclamation marks or scare words, describe people objectively.
 
-// The age groups the app works out from a birth year. `label` stands on
+// The age groups the app works out from the age range. `label` stands on
 // its own in summaries ("Older adult · Asthma") and the card's "For you"
 // line.
 export const AGE_GROUP_COPY: Record<AgeGroup, { label: string }> = {
@@ -24,28 +24,36 @@ export const AGE_GROUP_COPY: Record<AgeGroup, { label: string }> = {
   older: { label: 'Older adult' },
 };
 
+// The age ranges' labels, built from AGE_BAND_CONFIG's ages (ageBandLabel)
+// so the words always match the boundaries. En dash, as in print.
+export const AGE_BAND_COPY = {
+  under: (age: number) => `Under ${age}`,
+  range: (min: number, max: number) => `${min}–${max}`,
+  orOver: (age: number) => `${age} or over`,
+};
+
 // The two questions, asked of the phone's owner (About you) or about the
-// person at a place. Only facts are asked — the app works out the group.
+// person at a place. Only facts are asked — plain age ranges, never
+// "older adult" — and the app works out the group.
 export const PERSON_QUESTION_COPY = {
   self: {
-    birthYear: 'What year were you born?',
-    birthYearHint: 'Used only to tell children, adults and older adults apart. Leave it blank to skip.',
+    age: 'How old are you?',
+    ageHint: 'Used only to tell children, adults and older adults apart.',
     asthma: 'Do you have asthma?',
   },
   place: {
-    birthYear: 'What year was the person here born?',
-    birthYearHint:
-      'If several people are here, give the one who needs the most care, such as a young child or an older adult. Leave it blank to skip.',
+    age: 'How old is the person here?',
+    ageHint:
+      'If several people are here, pick the one who needs the most care, such as a young child or an older adult.',
     asthma: 'Does anyone here have asthma?',
   },
-  birthYearPlaceholder: 'e.g. 1960',
-  // Under the field once a year is typed: the group it gives.
+  // The skip answer, always last; picking it means an adult.
+  preferNotToSay: 'Prefer not to say',
+  // Under the choices once a range is picked: the group it gives.
   ageGroupResult: (group: string) => `Advice for: ${group}`,
-  invalidBirthYear: (oldest: number, newest: number) =>
-    `Enter a year from ${oldest} to ${newest}.`,
-  // Converted from an earlier answer, until a year is given or confirmed.
+  // Converted from an earlier answer, until a range is picked or confirmed.
   assumedAgeGroup: (group: string) =>
-    `From your earlier answer we're treating this as: ${group}. Add a birth year to keep it right.`,
+    `From your earlier answer we're treating this as: ${group}. Pick an age range to keep it right.`,
   // Under the asthma question: other conditions are no longer asked, but
   // earlier alerts are still one setting away.
   otherConditionHint: 'Have another condition? You can set earlier alerts under Advanced.',
@@ -56,8 +64,8 @@ export const PERSON_QUESTION_COPY = {
 export const PERSON_SUMMARY_COPY = {
   partSeparator: ' · ',
   asthma: 'Asthma',
-  born: (year: number) => `Born ${year}`,
-  noBirthYear: 'Birth year not given',
+  age: (range: string) => `Age ${range}`,
+  noAge: 'Age not given',
 };
 
 export const CARING_FOR_COPY: Record<CaringFor, string> = {
@@ -159,7 +167,7 @@ export const ABOUT_YOU_COPY = {
 
 // The two questions asked on first launch. Who the phone's owner is
 // rarely changes, so they are asked once up front instead of sitting open in
-// the Alerts tab. Each can be skipped: a blank birth year and "No" are the
+// the Alerts tab. Each can be skipped: "Prefer not to say" and "No" are the
 // least careful answers.
 export const ONBOARDING_COPY = {
   eyebrow: 'WELCOME',
@@ -173,7 +181,7 @@ export const ONBOARDING_COPY = {
   reviewEyebrow: 'UPDATED',
   reviewTitle: 'Please check your details',
   reviewIntro:
-    'We now ask just your birth year and whether you have asthma. We’ve filled this in from your earlier answers — change anything that isn’t right.',
+    'We now ask just your age range and whether you have asthma. We’ve filled this in from your earlier answers — change anything that isn’t right.',
   reviewContinue: 'Confirm',
 };
 

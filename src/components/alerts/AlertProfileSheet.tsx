@@ -60,7 +60,7 @@ const AlertProfileSheet = ({
 
           <ScrollView style={{ maxHeight: height * ALERT_UI.sheetScrollMaxHeightRatio }}>
             <AlertProfileEditor profile={profile} onChange={setProfile} forPlace={forPlace} />
-            {/* Asthma and a birth year are personal information — say
+            {/* Asthma and an age range are personal information — say
                 plainly where they go. */}
             <InfoNote>{PROFILE_EDITOR_COPY.privacyNote}</InfoNote>
           </ScrollView>

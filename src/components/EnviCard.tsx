@@ -73,7 +73,7 @@ const EnviCard: React.FC<Props> = ({
   const summary = enviSummaryFor(current, nowMs);
   const { actions } = enviKeywordsFor(current, nowMs, advice ?? GENERAL_ADVICE_FOR);
   const showMore = level !== null && level > 1;
-  const forYou = advice && showMore ? forYouLineFor(advice, nowMs) : null;
+  const forYou = advice && showMore ? forYouLineFor(advice) : null;
 
   return (
     <View style={styles.card}>

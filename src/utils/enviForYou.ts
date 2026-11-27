@@ -24,8 +24,8 @@ const wherePart = (advice: EnviAdviceFor): string[] => {
 // "For you: Older adult · Asthma · Outdoors now" — what makes the advice
 // differ from the general one. An adult's age group changes nothing, so it
 // is named only when there is nothing else to say ("For you: Adult").
-export const forYouLineFor = (advice: EnviAdviceFor, nowMs: number = Date.now()): string => {
-  const ageGroup = ageGroupFor(advice.person, nowMs);
+export const forYouLineFor = (advice: EnviAdviceFor): string => {
+  const ageGroup = ageGroupFor(advice.person);
   const parts = [
     ...(ageGroup === 'adult' ? [] : [AGE_GROUP_COPY[ageGroup].label]),
     ...asthmaPart(advice),
@@ -36,13 +36,13 @@ export const forYouLineFor = (advice: EnviAdviceFor, nowMs: number = Date.now())
 
 // "Based on: Older adult · Asthma · Outdoors now" — every answer that
 // shaped the sheet's advice, the age group always included.
-export const basedOnFor = (advice: EnviAdviceFor, nowMs: number = Date.now()): string =>
+export const basedOnFor = (advice: EnviAdviceFor): string =>
   ENVI_FOR_YOU_COPY.basedOn([
-    AGE_GROUP_COPY[ageGroupFor(advice.person, nowMs)].label,
+    AGE_GROUP_COPY[ageGroupFor(advice.person)].label,
     ...asthmaPart(advice),
     ...wherePart(advice),
   ]);
 
-// The sheet's "Add your age" line: only when no birth year was given (an
+// The sheet's "Add your age" line: only when no age range was picked (an
 // age group carried from an earlier answer counts as none — it is a guess).
-export const needsAgeHint = (advice: EnviAdviceFor): boolean => advice.person.birthYear === null;
+export const needsAgeHint = (advice: EnviAdviceFor): boolean => advice.person.ageBand === null;

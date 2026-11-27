@@ -6,6 +6,7 @@ import {
   LegacyAudienceGroup,
   StoredAlertProfile,
   StoredDetailItem,
+  ageBandFromBirthYear,
   migrateStoredDetailItem,
   migrateStoredProfile,
 } from '../profileMigration';
@@ -87,14 +88,14 @@ describe('migrateStoredProfile — nobody’s alerts come later', () => {
   it('alerts at exactly the earlier levels after the conversion', () => {
     cases.forEach(({ stored, old }) => {
       const profile = resolveAlertProfile(stored, NOW);
-      HAZARD_KINDS.forEach(hazard => expect(alertLevelFor(profile, hazard, NOW)).toBe(old[hazard]));
+      HAZARD_KINDS.forEach(hazard => expect(alertLevelFor(profile, hazard)).toBe(old[hazard]));
     });
   });
 
-  it('and still no later once confirmed without a birth year', () => {
+  it('and still no later once confirmed without an age range', () => {
     cases.forEach(({ stored, old }) => {
-      const confirmed = withoutReview(resolveAlertProfile(stored, NOW), NOW);
-      expectNeverLater(hazard => alertLevelFor(confirmed, hazard, NOW), old);
+      const confirmed = withoutReview(resolveAlertProfile(stored, NOW));
+      expectNeverLater(hazard => alertLevelFor(confirmed, hazard), old);
     });
   });
 
@@ -103,10 +104,10 @@ describe('migrateStoredProfile — nobody’s alerts come later', () => {
     audience => {
       const profile = resolveAlertProfile({ audience }, NOW);
       HAZARD_KINDS.forEach(hazard =>
-        expect(alertLevelFor(profile, hazard, NOW)).toBe(OLD_AUDIENCE_LEVELS[audience][hazard]),
+        expect(alertLevelFor(profile, hazard)).toBe(OLD_AUDIENCE_LEVELS[audience][hazard]),
       );
-      const confirmed = withoutReview(profile, NOW);
-      expectNeverLater(hazard => alertLevelFor(confirmed, hazard, NOW), OLD_AUDIENCE_LEVELS[audience]);
+      const confirmed = withoutReview(profile);
+      expectNeverLater(hazard => alertLevelFor(confirmed, hazard), OLD_AUDIENCE_LEVELS[audience]);
     },
   );
 
@@ -120,26 +121,26 @@ describe('migrateStoredProfile — nobody’s alerts come later', () => {
 });
 
 describe('migrateStoredProfile — what each answer becomes', () => {
-  it('General adult: no birth year, no asthma, nothing to check', () => {
+  it('General adult: no age range, no asthma, nothing to check', () => {
     expect(
       migrateStoredProfile({ identities: ['general'], takesRegularMedicine: false, dailyActivity: 'indoors' }, NOW),
-    ).toEqual({ birthYear: null, hasAsthma: false });
+    ).toEqual({ ageBand: null, hasAsthma: false });
     expect(migrateStoredProfile({ audience: 'general' }, NOW)).toEqual({
-      birthYear: null,
+      ageBand: null,
       hasAsthma: false,
     });
   });
 
   it('Asthma maps straight across, with nothing to check', () => {
     expect(migrateStoredProfile({ identities: ['asthma'] }, NOW)).toEqual({
-      birthYear: null,
+      ageBand: null,
       hasAsthma: true,
     });
   });
 
   it('Older adult / Child: assumed until confirmed; the levels kept under Advanced', () => {
     expect(migrateStoredProfile({ identities: ['older'] }, NOW)).toEqual({
-      birthYear: null,
+      ageBand: null,
       hasAsthma: false,
       assumedAgeGroup: 'older',
       levelOverride: CAREFUL,
@@ -151,7 +152,7 @@ describe('migrateStoredProfile — what each answer becomes', () => {
     });
     // An older adult with asthma: asthma already gives the careful levels.
     expect(migrateStoredProfile({ identities: ['older', 'asthma'] }, NOW)).toEqual({
-      birthYear: null,
+      ageBand: null,
       hasAsthma: true,
       assumedAgeGroup: 'older',
       needsReview: true,
@@ -166,7 +167,7 @@ describe('migrateStoredProfile — what each answer becomes', () => {
     ['often outdoors', { identities: ['general'], dailyActivity: 'outdoors' }, { heat: 'Extreme Caution' }],
   ] as const)('%s: an adult, the earlier level kept, asked to check', (_name, stored, kept) => {
     expect(migrateStoredProfile(stored as unknown as StoredAlertProfile, NOW)).toEqual({
-      birthYear: null,
+      ageBand: null,
       hasAsthma: false,
       levelOverride: kept,
       needsReview: true,
@@ -175,15 +176,45 @@ describe('migrateStoredProfile — what each answer becomes', () => {
 
   it('passes the current shape through, dropping stray old fields', () => {
     expect(
-      migrateStoredProfile({ birthYear: 1950, hasAsthma: false, identities: ['pregnant'], audience: 'outdoor' }, NOW),
-    ).toEqual({ birthYear: 1950, hasAsthma: false });
+      migrateStoredProfile({ ageBand: 'older', hasAsthma: false, identities: ['pregnant'], audience: 'outdoor' }, NOW),
+    ).toEqual({ ageBand: 'older', hasAsthma: false });
   });
 
-  it('a kept level stops being an override once a birth year gives it anyway', () => {
+  it('turns a saved birth year into its age range, nothing to check', () => {
+    const fromYear = (birthYear: number | null) =>
+      migrateStoredProfile({ birthYear, hasAsthma: true, levelOverride: { heat: 'Danger' } }, NOW);
+    expect(fromYear(1990)).toEqual({ ageBand: 'adult', hasAsthma: true, levelOverride: { heat: 'Danger' } });
+    expect(fromYear(2012)).toEqual(expect.objectContaining({ ageBand: 'teen' }));
+    expect(fromYear(null)).toEqual(expect.objectContaining({ ageBand: null }));
+    expect(fromYear(1950)).not.toHaveProperty('needsReview');
+  });
+
+  it('a birth year keeps the careful side at each group boundary, as the year question did', () => {
+    // Born 2014: 11 or 12 in 2026 — still a child.
+    expect(ageBandFromBirthYear(2014, NOW)).toBe('child');
+    // Born 2013: 12 or 13 — a teenager.
+    expect(ageBandFromBirthYear(2013, NOW)).toBe('teen');
+    // Born 1961: 64 or 65 — older.
+    expect(ageBandFromBirthYear(1961, NOW)).toBe('older');
+    // Born 1962: 63 or 64 — not yet.
+    expect(ageBandFromBirthYear(1962, NOW)).toBe('adult');
+    // A year that can't be right counts as not given.
+    expect(ageBandFromBirthYear(2027, NOW)).toBeNull();
+    expect(ageBandFromBirthYear(1960.5, NOW)).toBeNull();
+    expect(ageBandFromBirthYear('1960', NOW)).toBeNull();
+  });
+
+  it('a birth year is read on the Hong Kong calendar, whatever the phone’s timezone', () => {
+    // 31 Dec 2026, 20:00 UTC is already 1 Jan 2027 in Hong Kong: born 1962
+    // is then 64 or 65.
+    expect(ageBandFromBirthYear(1962, Date.UTC(2026, 11, 31, 20))).toBe('older');
+  });
+
+  it('a kept level stops being an override once an age range gives it anyway', () => {
     const profile = resolveAlertProfile({ identities: ['older'] }, NOW);
-    const saved = withoutReview(withPerson(profile, { birthYear: 1950, hasAsthma: false }), NOW);
+    const saved = withoutReview(withPerson(profile, { ageBand: 'older', hasAsthma: false }));
     expect(saved).not.toHaveProperty('levelOverride');
-    expect(alertLevelFor(saved, 'heat', NOW)).toBe('Extreme Caution');
+    expect(alertLevelFor(saved, 'heat')).toBe('Extreme Caution');
   });
 });
 
@@ -205,7 +236,7 @@ describe('migrateStoredDetailItem', () => {
   it('converts message-log items from both earlier shapes', () => {
     expect(migrateStoredDetailItem({ ...base, audience: 'sensitive' } as StoredDetailItem)).toEqual({
       ...base,
-      birthYear: null,
+      ageBand: null,
       hasAsthma: false,
       assumedAgeGroup: 'older',
     });
@@ -216,11 +247,16 @@ describe('migrateStoredDetailItem', () => {
         takesRegularMedicine: true,
         dailyActivity: 'outdoors',
       } as StoredDetailItem),
-    ).toEqual({ ...base, birthYear: null, hasAsthma: true });
+    ).toEqual({ ...base, ageBand: null, hasAsthma: true });
   });
 
   it('leaves a current item as it is', () => {
-    const item = { ...base, birthYear: 2018, hasAsthma: false };
+    const item = { ...base, ageBand: 'child' as const, hasAsthma: false };
     expect(migrateStoredDetailItem(item)).toEqual(item);
+  });
+
+  it('turns a logged birth year into its age range', () => {
+    const logged = { ...base, birthYear: 1950, hasAsthma: false } as StoredDetailItem;
+    expect(migrateStoredDetailItem(logged, NOW)).toEqual({ ...base, ageBand: 'older', hasAsthma: false });
   });
 });

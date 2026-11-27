@@ -10,10 +10,8 @@ export const ALERT_UI = {
   selectedTint: '#FDECEC',
   optionBorderColor: '#E4E4E4',
   optionRadius: 12,
-  // A birth year that can't be right (the About you year field).
-  errorColor: '#B3261E',
-  // The year field's height — above the 44 pt touch minimum.
-  inputMinHeight: 48,
+  // Space between stacked answer cards (the About you age ranges).
+  optionGap: 8,
   // The square (select all) / circle (pick one) on each answer card.
   optionIconSize: 20,
   optionIconIdleColor: '#BBB',

@@ -64,13 +64,9 @@ const otherHazard = (hazard: HazardKind): HazardKind => (hazard === 'heat' ? 'aq
 const reaches = (level: number | null, min: number) => (level ?? 0) >= min;
 
 // The two advice levels — each hazard's level moved up for this person.
-export const adviceLevelsFor = (
-  current: HazardReadings,
-  person: AlertPerson,
-  nowMs: number,
-): Levels => ({
-  heat: adviceLevelOf(hazardLevelOf('heat', current.heat), person, 'heat', nowMs),
-  aqhi: adviceLevelOf(hazardLevelOf('aqhi', current.aqhi), person, 'aqhi', nowMs),
+export const adviceLevelsFor = (current: HazardReadings, person: AlertPerson): Levels => ({
+  heat: adviceLevelOf(hazardLevelOf('heat', current.heat), person, 'heat'),
+  aqhi: adviceLevelOf(hazardLevelOf('aqhi', current.aqhi), person, 'aqhi'),
 });
 
 // Which of the four ways to combine the hazards (see EnviAdviceCase).
@@ -151,9 +147,8 @@ const personTipsFor = (
   person: AlertPerson,
   levels: Levels,
   context: LocationContext,
-  nowMs: number,
 ): EnviPersonTip[] => {
-  const ageGroup = ageGroupFor(person, nowMs);
+  const ageGroup = ageGroupFor(person);
   return ENVI_PERSON_TIPS.filter(tip => {
     const isFor = tip.audience === 'asthma' ? person.hasAsthma : tip.audience === ageGroup;
     const here = !tip.contexts || tip.contexts.includes(context);
@@ -243,7 +238,7 @@ const baseAdvice = (
 // - Only one at 2+: its chip and its tiles for where the owner is.
 // - Both at 2+: the higher one's tiles, plus the other's first tile that
 //   doesn't contradict them (on a tie, the season's leads; `nowMs` only
-//   settles that and the age from a birth year).
+//   settles that).
 // - Both at the dual level: both chips and the fixed combined tiles.
 // Then, for the owner: someone more at risk who is outdoors from
 // ENVI_ESCALATION.minLevel gets "Go indoors soon" first; their most
@@ -258,7 +253,7 @@ export const enviKeywordsFor = (
   const envi = getEnviLevel(current);
   if (envi === null) return NONE;
 
-  const levels = adviceLevelsFor(current, person, nowMs);
+  const levels = adviceLevelsFor(current, person);
   const adviceCase = adviceCaseOf(levels);
   if (adviceCase === 'calm') {
     return { ...NONE, actions: [...ENVI_CALM_ACTIONS], sheetActions: [...ENVI_CALM_ACTIONS] };
@@ -273,13 +268,13 @@ export const enviKeywordsFor = (
   let actions = all.slice(0, ENVI_KEYWORD_LIMITS.maxTiles);
   let rest = all.slice(ENVI_KEYWORD_LIMITS.maxTiles);
 
-  if (context === 'outdoors' && envi >= ENVI_ESCALATION.minLevel && isMoreAtRisk(person, nowMs)) {
+  if (context === 'outdoors' && envi >= ENVI_ESCALATION.minLevel && isMoreAtRisk(person)) {
     actions = escalate(actions);
     if (actions.includes(ENVI_ESCALATION.action)) {
       rest = rest.filter(id => !ENVI_ESCALATION.supersedes.includes(id));
     }
   }
-  const tips = personTipsFor(person, levels, context, nowMs);
+  const tips = personTipsFor(person, levels, context);
   if (tips.length > 0) {
     const before = actions;
     actions = withTip(actions, tips[0]);

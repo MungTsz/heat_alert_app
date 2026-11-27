@@ -1,15 +1,24 @@
 // src/utils/profileMigration.ts
-import { AgeGroup, AlertDetailItem, AlertPerson, HazardKind, PlaceAlertProfile } from '../types/alerts';
+import {
+  AgeBand,
+  AgeGroup,
+  AlertDetailItem,
+  AlertPerson,
+  HazardKind,
+  PlaceAlertProfile,
+} from '../types/alerts';
 import { AqhiLevel, HeatLevel } from '../types/settings';
 import { HAZARD_KINDS, PERSON_ALERT_LEVELS } from '../config/alertConfig';
 import { rankOfLevel } from './hazardLevels';
-import { sensitivityOf } from './personGroup';
+import { ageBandOfAge, ageGroupOf, isAgeBand, sensitivityOf } from './personGroup';
+import { toHkDateKey } from './hkDate';
 
 // Profiles saved by earlier versions of the questions, converted on every
 // read (no storage rewrite — a profile is only rewritten when next saved):
 // 1. the one-choice `audience` (first version);
 // 2. `identities` + regular medicine + daily activity (second version);
-// 3. now: birth year + asthma.
+// 3. birth year + asthma (third version);
+// 4. now: age range + asthma.
 // The rule that matters: nobody's alerts may quietly come later. Pregnancy,
 // heart / lung and other long-term conditions, regular medicine and "often
 // outdoors" are no longer asked, so where an earlier answer gave a more
@@ -36,7 +45,11 @@ type LegacyPerson = {
   dailyActivity: 'indoors' | 'outdoors';
 };
 
-type LegacyFields = Partial<LegacyPerson> & { audience?: LegacyAudienceGroup };
+type LegacyFields = Partial<LegacyPerson> & {
+  audience?: LegacyAudienceGroup;
+  // Third version: a typed birth year.
+  birthYear?: number | null;
+};
 
 // A profile as it may sit in storage: the current shape, possibly partial
 // (older saves lack newer fields), or an earlier shape.
@@ -81,7 +94,7 @@ const legacyLevelFor = (person: LegacyPerson, hazard: HazardKind): string => {
 };
 
 // Answers the new questions can't hold. Asthma maps straight across, and
-// General adult means exactly what no birth year means.
+// General adult means exactly what no age range means.
 const NOT_ASKED_ANY_MORE: readonly LegacyIdentity[] = ['pregnant', 'heartLung', 'otherChronic'];
 
 // ---- Second version → now ---------------------------------------------------
@@ -98,7 +111,7 @@ const assumedAgeGroupOf = (identities: readonly LegacyIdentity[]): AgeGroup | un
 const personFromLegacy = (legacy: LegacyPerson): AlertPerson => {
   const assumed = assumedAgeGroupOf(legacy.identities);
   return {
-    birthYear: null,
+    ageBand: null,
     hasAsthma: legacy.identities.includes('asthma'),
     ...(assumed ? { assumedAgeGroup: assumed } : {}),
   };
@@ -118,9 +131,35 @@ const legacyPersonOf = (stored: LegacyFields): LegacyPerson | null => {
   return null;
 };
 
-// Saved in the current shape (or with nothing to convert)?
+// ---- Third version → now ----------------------------------------------------
+
+// The birth-year question's own limits, frozen here: they describe what
+// stored years used to mean.
+const LEGACY_MAX_AGE_YEARS = 120;
+const hkYearOf = (nowMs: number): number => Number(toHkDateKey(new Date(nowMs)).slice(0, 4));
+
+// A stored birth year as an age range. With only the year, the age is
+// (this year − birth year) or one less; as the birth-year question did,
+// each group boundary takes the more careful side — a possible child is a
+// child, a possible 65-year-old is older. An unbelievable year is "not
+// given". Read with today's date, so until the profile is saved again the
+// range still moves on with the years, as the birth year did.
+export const ageBandFromBirthYear = (birthYear: unknown, nowMs: number): AgeBand | null => {
+  if (typeof birthYear !== 'number' || !Number.isInteger(birthYear)) return null;
+  const oldest = hkYearOf(nowMs) - birthYear;
+  if (oldest < 0 || oldest > LEGACY_MAX_AGE_YEARS) return null;
+  const youngestBand = ageBandOfAge(Math.max(0, oldest - 1));
+  return ageGroupOf(youngestBand) === 'child' ? youngestBand : ageBandOfAge(oldest);
+};
+
+// The age range of a stored person in either of the two latest shapes.
+const storedAgeBand = (stored: LegacyFields & { ageBand?: unknown }, nowMs: number): AgeBand | null =>
+  isAgeBand(stored.ageBand) ? stored.ageBand : ageBandFromBirthYear(stored.birthYear, nowMs);
+
+// Saved in the latest two shapes (or with nothing to convert)? Their
+// person converts one-to-one, with nothing to review.
 const isCurrentShape = (stored: StoredAlertProfile): boolean =>
-  stored.birthYear !== undefined || stored.hasAsthma !== undefined;
+  stored.ageBand !== undefined || stored.birthYear !== undefined || stored.hasAsthma !== undefined;
 
 const stripLegacy = <T extends LegacyFields>(stored: T): Omit<T, keyof LegacyFields> => {
   const rest = { ...stored };
@@ -128,6 +167,7 @@ const stripLegacy = <T extends LegacyFields>(stored: T): Omit<T, keyof LegacyFie
   delete rest.identities;
   delete rest.takesRegularMedicine;
   delete rest.dailyActivity;
+  delete rest.birthYear;
   return rest;
 };
 
@@ -140,20 +180,24 @@ export const migrateStoredProfile = (
   if (!stored) return undefined;
   const rest: Partial<PlaceAlertProfile> = stripLegacy(stored);
   const legacy = isCurrentShape(stored) ? null : legacyPersonOf(stored);
-  if (!legacy) return rest;
+  if (!legacy) {
+    return stored.ageBand === undefined && stored.birthYear === undefined
+      ? rest
+      : { ...rest, ageBand: storedAgeBand(stored, nowMs) };
+  }
 
   const person = personFromLegacy(legacy);
   // Compared against the answers WITHOUT the assumed age group: that
   // assumption ends when the person confirms, and a level must not come
   // later then either. A level someone already set under Advanced is theirs
   // and stays as it was.
-  const confirmed: AlertPerson = { birthYear: null, hasAsthma: person.hasAsthma };
+  const confirmed: AlertPerson = { ageBand: null, hasAsthma: person.hasAsthma };
   const levelOverride: Record<string, string> = { ...rest.levelOverride };
   let keptEarlierLevel = false;
   HAZARD_KINDS.forEach(hazard => {
     if (levelOverride[hazard] !== undefined) return;
     const earlier = legacyLevelFor(legacy, hazard);
-    const now = PERSON_ALERT_LEVELS[sensitivityOf(confirmed, hazard, nowMs)][hazard];
+    const now = PERSON_ALERT_LEVELS[sensitivityOf(confirmed, hazard)][hazard];
     if (rankOfLevel(hazard, earlier) < rankOfLevel(hazard, now)) {
       levelOverride[hazard] = earlier;
       keptEarlierLevel = true;
@@ -187,13 +231,16 @@ export type StoredDetailItem = Omit<AlertDetailItem, keyof AlertPerson> &
   Partial<AlertPerson> &
   LegacyFields;
 
-export const migrateStoredDetailItem = (stored: StoredDetailItem): AlertDetailItem => {
+export const migrateStoredDetailItem = (
+  stored: StoredDetailItem,
+  nowMs: number = Date.now(),
+): AlertDetailItem => {
   const item = stripLegacy(stored);
   const legacy = isCurrentShape(stored) ? null : legacyPersonOf(stored);
   const person: AlertPerson = legacy
     ? personFromLegacy(legacy)
     : {
-        birthYear: stored.birthYear ?? null,
+        ageBand: storedAgeBand(stored, nowMs),
         hasAsthma: stored.hasAsthma === true,
         ...(stored.assumedAgeGroup ? { assumedAgeGroup: stored.assumedAgeGroup } : {}),
       };

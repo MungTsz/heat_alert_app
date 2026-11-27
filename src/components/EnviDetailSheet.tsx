@@ -41,7 +41,7 @@ const TONE = ENVI_TONES.sheet;
 //    tiles, the tiles that didn't fit and every other tip for this person;
 // 5. the official HKO and EPD pages;
 // 6. one quiet line each, when it applies: tracking off (advice could fit
-//    where the user is), no birth year (advice could fit their age).
+//    where the user is), no age range (advice could fit their age).
 // Built on ForecastSheet, a Modal with onRequestClose, so Android's back
 // button closes it first.
 const EnviDetailSheet: React.FC<Props> = ({
@@ -101,7 +101,7 @@ const EnviDetailSheet: React.FC<Props> = ({
             {/* Only when the advice is personal; at level 1 everyone gets
                 the same calm tile. */}
             {advice && level !== null && level > 1 && (
-              <Text style={styles.basedOn}>{basedOnFor(advice, nowMs)}</Text>
+              <Text style={styles.basedOn}>{basedOnFor(advice)}</Text>
             )}
             {liveAdvice !== null && <Text style={styles.liveAdvice}>{liveAdvice}</Text>}
             {sheetActions.map(id => {

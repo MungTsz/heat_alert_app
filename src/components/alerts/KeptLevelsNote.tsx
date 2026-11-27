@@ -25,12 +25,11 @@ const OPTIONS: { value: Choice; label: string }[] = [
 // never a silent change either way. The levels as they were when the sheet
 // opened are remembered, so "Keep" can bring them back after "Use
 // suggested". Nothing shows once the answers themselves give those levels
-// (a birth year can make them the suggested ones).
+// (an age range can make them the suggested ones).
 const KeptLevelsNote = ({ profile, onChange }: Props) => {
   const [kept] = useState(() => (profile.needsReview ? profile.levelOverride ?? {} : {}));
-  const nowMs = Date.now();
   const differing = HAZARD_KINDS.filter(
-    hazard => kept[hazard] !== undefined && kept[hazard] !== personAlertLevelFor(profile, hazard, nowMs),
+    hazard => kept[hazard] !== undefined && kept[hazard] !== personAlertLevelFor(profile, hazard),
   );
   if (differing.length === 0) return null;
 

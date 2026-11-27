@@ -27,9 +27,9 @@ const place = (id: string, label: string, profile: Partial<PlaceAlertProfile> = 
 });
 
 const PLACES: Record<string, AlertPlace> = {
-  mum: place('mum', "Mum's home", { birthYear: 1950, caringFor: 'family' }),
+  mum: place('mum', "Mum's home", { ageBand: 'older', caringFor: 'family' }),
   office: place('office', 'Office'),
-  school: place('school', 'School', { birthYear: 2018 }),
+  school: place('school', 'School', { ageBand: 'child' }),
 };
 
 const event = (over: Partial<AlertEvent> & Pick<AlertEvent, 'placeId' | 'hazard'>): AlertEvent => ({

@@ -93,7 +93,7 @@ export const ENVI_DUAL_ACTIONS: ContextActions = {
 export const ENVI_CALM_ACTIONS: readonly EnviActionId[] = ['enjoyOutdoors'];
 
 // Who a person tip is for: the owner's asthma, or the age group worked out
-// from their birth year (an adult without asthma gets no tip). The card
+// from their age range (an adult without asthma gets no tip). The card
 // always advises the phone's owner, so a child tip speaks to a child who
 // owns the phone.
 export type EnviTipAudience = 'asthma' | Exclude<AgeGroup, 'adult'>;
