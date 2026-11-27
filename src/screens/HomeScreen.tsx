@@ -57,7 +57,7 @@ import { DEFAULT_MAP_LAYER_CONFIG } from '../config/mapLayerConfig';
 import { isPraiseConfigured } from '../config/praiseConfig';
 import { pickForecastHazard } from '../utils/forecastHazard';
 import { homeAdviceFor } from '../utils/homeAdvice';
-import { personOf, summarizeDailyLife, summarizeIdentities } from '../utils/alertProfile';
+import { personOf, summarizeBirthYear, summarizePerson } from '../utils/alertProfile';
 import { EnviAdviceFor } from '../utils/enviKeywords';
 import { HazardReadings, getEnviLevel } from '../utils/enviUtils';
 import { todaysPeakLevel } from '../utils/enviPeak';
@@ -134,7 +134,6 @@ const HomeScreen = () => {
   const { bookmarks, addBookmark } = useBookmarkList();
   const located = useLocationContext({
     places: bookmarks,
-    dailyActivity: aboutYou.dailyActivity,
     fallbackPosition: coords,
   });
   // The card always advises you: your About you answers and where you are
@@ -325,7 +324,7 @@ const HomeScreen = () => {
           located.clearOverride();
           setForYouOpen(false);
         }}
-        detailsSummary={[summarizeIdentities(aboutYou.identities), summarizeDailyLife(aboutYou)].join(
+        detailsSummary={[summarizePerson(aboutYou), summarizeBirthYear(aboutYou)].join(
           PERSON_SUMMARY_COPY.partSeparator,
         )}
         onChangeDetails={() => {

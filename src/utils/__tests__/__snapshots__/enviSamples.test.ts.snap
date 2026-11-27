@@ -8,347 +8,503 @@ Line: Air quality is good and it's not too hot.
 Tiles: Enjoy outdoors
 Detailed recommendations: hidden
 - A good time to be outdoors.
+Bottom: Add your age for advice that fits you.
 
 ## Warm summer day (heat 30, AQHI 2)
 Index: 2 Moderate
 Line: Air quality is good, but it's warm.
-For you: General adult
+For you: Adult
+Advice levels: heat 2, AQHI 1 (single)
 Tiles: Drink water · Rest in shade
 Detailed recommendations: shown
 Health risk: Tiredness possible
-Based on: General adult
+Based on: Adult
 - Drink water regularly, before you feel thirsty.
 - Take breaks in the shade if you're active outdoors.
+Bottom: Add your age for advice that fits you.
 
 ## Level tie in winter (heat 30, AQHI 5)
 Index: 2 Moderate
 Line: Air quality is fair and it's warm.
-For you: General adult
-Tiles: Watch symptoms
+For you: Adult
+Advice levels: heat 2, AQHI 2 (both)
+Tiles: Watch symptoms · Drink water · Rest in shade
 Detailed recommendations: shown
-Health risk: Mild risk
-Based on: General adult
+Health risk: Mild risk / Tiredness possible
+Based on: Adult
 - If you have a heart or lung condition, ease off outdoors when you notice symptoms.
+- Drink water regularly, before you feel thirsty.
+- Take breaks in the shade if you're active outdoors.
+Bottom: Add your age for advice that fits you.
 
 ## Poor air, mild heat (heat 25, AQHI 9)
 Index: 4 Very High
 Line: It's not too hot, but air quality is very poor.
-For you: General adult
+For you: Adult
+Advice levels: heat 1, AQHI 4 (single)
 Tiles: Less exertion · Avoid busy roads · Less time outside
 Detailed recommendations: shown
 Health risk: Risk for everyone
-Based on: General adult
+Based on: Adult
 - Cut down on strenuous activity outdoors.
 - Keep away from busy roads, where traffic pollution is highest.
 - Cut down the time you spend outdoors.
+Bottom: Add your age for advice that fits you.
 
 ## Dangerous heat (heat 45, AQHI 5)
 Index: 4 Very High
 Line: It's very hot and air quality is fair.
-For you: General adult
-Tiles: Avoid midday · Stay cool · Drink water
+For you: Adult
+Advice levels: heat 4, AQHI 2 (both)
+Tiles: Stay cool · Watch symptoms · Drink water
 Detailed recommendations: shown
-Health risk: Heat stroke possible
-Based on: General adult
-- Keep outdoor activity to early morning or evening, away from the hottest hours.
+Health risk: Heat stroke possible / Mild risk
+Based on: Adult
 - Stay somewhere cool, such as an air-conditioned room.
+- If you have a heart or lung condition, ease off outdoors when you notice symptoms.
 - Drink water regularly, before you feel thirsty.
+Bottom: Add your age for advice that fits you.
 
 ## Heat and poor air together (heat 35, AQHI 7)
 Index: 3 High
 Line: It's hot and air quality is poor.
-For you: General adult
+For you: Adult
+Advice levels: heat 3, AQHI 3 (dual)
 Tiles: Stay indoors · Use air-con · Windows closed
 Detailed recommendations: shown
 Health risk: Heat exhaustion possible / Risk for sensitive groups
-Based on: General adult
+Based on: Adult
 - Stay indoors as much as you can.
 - Use air conditioning to keep cool indoors.
 - Keep windows closed to keep polluted air out.
+Bottom: Add your age for advice that fits you.
 
 ## Extreme heat (heat 55, AQHI 2)
 Index: 5 Serious
 Line: Air quality is good, but it's dangerously hot.
-For you: General adult
+For you: Adult
+Advice levels: heat 5, AQHI 1 (single)
 Tiles: Stay indoors · Stay cool · Drink water
 Detailed recommendations: shown
 Health risk: Heat stroke likely
-Based on: General adult
+Based on: Adult
 - Stay indoors as much as you can.
 - Stay somewhere cool, such as an air-conditioned room.
 - Drink water regularly, before you feel thirsty.
+Bottom: Add your age for advice that fits you.
 
 ## Serious air pollution (heat 25, AQHI 11)
 Index: 5 Serious
 Line: It's not too hot, but air quality is hazardous.
-For you: General adult
+For you: Adult
+Advice levels: heat 1, AQHI 5 (single)
 Tiles: Stay indoors · Avoid exertion
 Detailed recommendations: shown
 Health risk: Serious risk
-Based on: General adult
+Based on: Adult
 - Stay indoors as much as you can.
 - Avoid strenuous activity, indoors or out.
+Bottom: Add your age for advice that fits you.
 
 ## Today's peak, next level up (heat 30, AQHI 2)
 Index: 2 Moderate · today's peak 3
 Line: Air quality is good, but it's warm.
-For you: General adult
+For you: Adult
+Advice levels: heat 2, AQHI 1 (single)
 Tiles: Drink water · Rest in shade
 Detailed recommendations: shown
 Health risk: Tiredness possible
-Based on: General adult
+Based on: Adult
 - Drink water regularly, before you feel thirsty.
 - Take breaks in the shade if you're active outdoors.
+Bottom: Add your age for advice that fits you.
 
 ## Today's peak, later (heat 30, AQHI 2)
 Index: 2 Moderate · today's peak 4
 Line: Air quality is good, but it's warm.
-For you: General adult
+For you: Adult
+Advice levels: heat 2, AQHI 1 (single)
 Tiles: Drink water · Rest in shade
 Detailed recommendations: shown
 Health risk: Tiredness possible
-Based on: General adult
+Based on: Adult
 - Drink water regularly, before you feel thirsty.
 - Take breaks in the shade if you're active outdoors.
+Bottom: Add your age for advice that fits you.
 
 ## Live heat alert at your location (heat 45, AQHI 2)
 Index: 4 Very High
 Line: Air quality is good, but it's very hot.
-For you: General adult
+For you: Adult
+Advice levels: heat 4, AQHI 1 (single)
 Tiles: Avoid midday · Stay cool · Drink water
 Detailed recommendations: shown
 Health risk: Heat stroke possible
-Based on: General adult
+Based on: Adult
 Alert advice: Drink water, keep outdoor activity to early morning or evening, and watch for dizziness, headache or nausea.
 - Keep outdoor activity to early morning or evening, away from the hottest hours.
 - Stay somewhere cool, such as an air-conditioned room.
 - Drink water regularly, before you feel thirsty.
+Bottom: Add your age for advice that fits you.
 
 ## Air quality unavailable (heat 35, AQHI --)
 Index: 3 High
 Line: It's hot.
-For you: General adult
+For you: Adult
+Advice levels: heat 3, AQHI -- (single)
 Tiles: Drink water · Rest in shade · Avoid midday
 Detailed recommendations: shown
 Health risk: Heat exhaustion possible
-Based on: General adult
+Based on: Adult
 - Drink water regularly, before you feel thirsty.
 - Take breaks in the shade if you're active outdoors.
 - Keep outdoor activity to early morning or evening, away from the hottest hours.
+Bottom: Add your age for advice that fits you.
 
 ## Nothing available yet (heat --, AQHI --)
 Index: --
 Line: (none)
 Tiles: (none)
 Detailed recommendations: hidden
+Bottom: Add your age for advice that fits you.
 
 ## Dangerous heat, at a saved place (heat 45, AQHI 2)
 Index: 4 Very High
 Line: Air quality is good, but it's very hot.
-For you: General adult · Indoors now
+For you: Indoors now
+Advice levels: heat 4, AQHI 1 (single)
 Tiles: Use air-con · Drink water · Avoid midday outings
 Detailed recommendations: shown
 Health risk: Heat stroke possible
-Based on: General adult · Indoors now
+Based on: Adult · Indoors now
 - Use air conditioning to keep cool indoors.
 - Drink water regularly, before you feel thirsty.
 - If you need to go out, go in the early morning or evening, not the hottest hours.
+Bottom: Add your age for advice that fits you.
 
 ## Dangerous heat, outdoors (heat 45, AQHI 2)
 Index: 4 Very High
 Line: Air quality is good, but it's very hot.
-For you: General adult · Outdoors now
+For you: Outdoors now
+Advice levels: heat 4, AQHI 1 (single)
 Tiles: Move to shade · Drink water · Slow down
 Detailed recommendations: shown
 Health risk: Heat stroke possible
-Based on: General adult · Outdoors now
+Based on: Adult · Outdoors now
 - Get out of the sun and into the shade now.
 - Drink water regularly, before you feel thirsty.
 - Take it slower and cut down on effort until you are somewhere cooler.
+Bottom: Add your age for advice that fits you.
 
 ## Dangerous heat, on the move (heat 45, AQHI 2)
 Index: 4 Very High
 Line: Air quality is good, but it's very hot.
-For you: General adult · On the move
+For you: On the move
+Advice levels: heat 4, AQHI 1 (single)
 Tiles: Carry water · Wait indoors · Rest if unwell
 Detailed recommendations: shown
 Health risk: Heat stroke possible
-Based on: General adult · On the move
+Based on: Adult · On the move
 - Take water with you and sip it on the way.
 - Wait indoors, such as in a station or shop, rather than out in the heat.
 - If you feel dizzy, sick or very tired, stop and rest somewhere cool.
+Bottom: Add your age for advice that fits you.
 
 ## Dangerous heat, tracking off (heat 45, AQHI 2)
 Index: 4 Very High
 Line: Air quality is good, but it's very hot.
-For you: General adult
+For you: Adult
+Advice levels: heat 4, AQHI 1 (single)
 Tiles: Avoid midday · Stay cool · Drink water
 Detailed recommendations: shown
 Health risk: Heat stroke possible
-Based on: General adult
+Based on: Adult
 - Keep outdoor activity to early morning or evening, away from the hottest hours.
 - Stay somewhere cool, such as an air-conditioned room.
 - Drink water regularly, before you feel thirsty.
 Bottom: Turn on location tracking for advice that fits where you are.
-
-## Hot, "Often outdoors", tracking off (heat 35, AQHI 2)
-Index: 3 High
-Line: Air quality is good, but it's hot.
-For you: General adult · Often outdoors
-Tiles: Rest in shade · Drink water · Slow down
-Detailed recommendations: shown
-Health risk: Heat exhaustion possible
-Based on: General adult · Often outdoors
-- Take breaks in the shade if you're active outdoors.
-- Drink water regularly, before you feel thirsty.
-- Take it slower and cut down on effort until you are somewhere cooler.
-Bottom: Turn on location tracking for advice that fits where you are.
+Bottom: Add your age for advice that fits you.
 
 ## Corrected to indoors (heat 35, AQHI 2)
 Index: 3 High
 Line: Air quality is good, but it's hot.
-For you: General adult · Indoors now
+For you: Indoors now
+Advice levels: heat 3, AQHI 1 (single)
 Tiles: Keep rooms cool · Drink water · Avoid midday outings
 Detailed recommendations: shown
 Health risk: Heat exhaustion possible
-Based on: General adult · Indoors now
+Based on: Adult · Indoors now
 - Keep the room cool: draw the curtains against the sun, and use a fan or air-con.
 - Drink water regularly, before you feel thirsty.
 - If you need to go out, go in the early morning or evening, not the hottest hours.
+Bottom: Add your age for advice that fits you.
 
 ## Heat and poor air, on the move (heat 35, AQHI 7)
 Index: 3 High
 Line: It's hot and air quality is poor.
-For you: General adult · On the move
+For you: On the move
+Advice levels: heat 3, AQHI 3 (dual)
 Tiles: Air-con, windows up · Carry water · Head indoors
 Detailed recommendations: shown
 Health risk: Heat exhaustion possible / Risk for sensitive groups
-Based on: General adult · On the move
+Based on: Adult · On the move
 - In a vehicle, keep the windows closed and the air-con on.
 - Take water with you and sip it on the way.
 - Go indoors as soon as you reach where you are going.
+Bottom: Add your age for advice that fits you.
 
-## Asthma, poor air (heat 25, AQHI 7)
+## Hot, and air a little worse (heat 35, AQHI 5)
 Index: 3 High
-Line: It's not too hot, but air quality is poor.
-For you: Asthma
-Tiles: Less exertion · Avoid busy roads · Carry inhaler
+Line: It's hot and air quality is fair.
+For you: Adult
+Advice levels: heat 3, AQHI 2 (both)
+Tiles: Drink water · Rest in shade · Watch symptoms
 Detailed recommendations: shown
-Health risk: Risk for sensitive groups
-Based on: Asthma
-- Cut down on strenuous activity outdoors.
-- Keep away from busy roads, where traffic pollution is highest.
-- Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
-
-## Heart or lung condition, hot (heat 35, AQHI 2)
-Index: 3 High
-Line: Air quality is good, but it's hot.
-For you: Heart or lung condition
-Tiles: Drink water · Rest in shade · Follow care plan
-Detailed recommendations: shown
-Health risk: Heat exhaustion possible
-Based on: Heart or lung condition
+Health risk: Heat exhaustion possible / Mild risk
+Based on: Adult
 - Drink water regularly, before you feel thirsty.
 - Take breaks in the shade if you're active outdoors.
-- Follow the care plan from your doctor or nurse, and get help if you feel worse than usual.
+- If you have a heart or lung condition, ease off outdoors when you notice symptoms.
+Bottom: Add your age for advice that fits you.
 
-## Pregnant, warm, at home (heat 30, AQHI 2)
-Index: 2 Moderate
-Line: Air quality is good, but it's warm.
-For you: Pregnant · Indoors now
-Tiles: Drink water · Keep rooms cool · Rest often
+## Poor air, warm, at home (heat 30, AQHI 9)
+Index: 4 Very High
+Line: Air quality is very poor and it's warm.
+For you: Indoors now
+Advice levels: heat 2, AQHI 4 (both)
+Tiles: Air-con, windows closed · Exercise indoors · Drink water
 Detailed recommendations: shown
-Health risk: Tiredness possible
-Based on: Pregnant · Indoors now
+Health risk: Risk for everyone / Tiredness possible
+Based on: Adult · Indoors now
+- Keep cool with air-con rather than open windows, so polluted air stays out.
+- Exercise indoors today, not outside.
 - Drink water regularly, before you feel thirsty.
-- Keep the room cool: draw the curtains against the sun, and use a fan or air-con.
-- Take regular breaks, keep cool and drink water.
+- Go out less today, and put off trips that can wait.
+Bottom: Add your age for advice that fits you.
+
+## Poor air, warm, outdoors (heat 30, AQHI 9)
+Index: 4 Very High
+Line: Air quality is very poor and it's warm.
+For you: Outdoors now
+Advice levels: heat 2, AQHI 4 (both)
+Tiles: Less exertion · Avoid busy roads · Drink water
+Detailed recommendations: shown
+Health risk: Risk for everyone / Tiredness possible
+Based on: Adult · Outdoors now
+- Cut down on strenuous activity outdoors.
+- Keep away from busy roads, where traffic pollution is highest.
+- Drink water regularly, before you feel thirsty.
+- Spend less time out, and head indoors sooner than you planned.
+Bottom: Add your age for advice that fits you.
+
+## Older adult, warm and moderate air (heat 30, AQHI 5)
+Index: 2 Moderate
+Line: It's warm and air quality is fair.
+For you: Older adult · Indoors now
+Advice levels: heat 3, AQHI 3 (dual)
+Tiles: Use air-con · Windows closed · Drink before thirsty
+Detailed recommendations: shown
+Health risk: Tiredness possible / Mild risk
+Based on: Older adult · Indoors now
+- Use air conditioning to keep cool indoors.
+- Keep windows closed to keep polluted air out.
+- Drink water regularly; don't wait until you feel thirsty.
+
+## Adult, hot (heat 35, AQHI 2)
+Index: 3 High
+Line: Air quality is good, but it's hot.
+For you: Adult
+Advice levels: heat 3, AQHI 1 (single)
+Tiles: Drink water · Rest in shade · Avoid midday
+Detailed recommendations: shown
+Health risk: Heat exhaustion possible
+Based on: Adult
+- Drink water regularly, before you feel thirsty.
+- Take breaks in the shade if you're active outdoors.
+- Keep outdoor activity to early morning or evening, away from the hottest hours.
+Bottom: Add your age for advice that fits you.
+
+## Adult with asthma, hot (heat 35, AQHI 2)
+Index: 3 High
+Line: Air quality is good, but it's hot.
+For you: Asthma
+Advice levels: heat 4, AQHI 1 (single)
+Tiles: Avoid midday · Stay cool · Carry inhaler
+Detailed recommendations: shown
+Health risk: Heat exhaustion possible
+Based on: Adult · Asthma
+- Keep outdoor activity to early morning or evening, away from the hottest hours.
+- Stay somewhere cool, such as an air-conditioned room.
+- Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+- Drink water regularly, before you feel thirsty.
+Bottom: Add your age for advice that fits you.
+
+## Child, hot, outdoors (heat 35, AQHI 2)
+Index: 3 High
+Line: Air quality is good, but it's hot.
+For you: Child · Outdoors now
+Advice levels: heat 4, AQHI 1 (single)
+Tiles: Shade breaks often · Drink water · Slow down
+Detailed recommendations: shown
+Health risk: Heat exhaustion possible
+Based on: Child · Outdoors now
+- Stop for a rest in the shade often, drink water, and tell an adult if you feel unwell.
+- Drink water regularly, before you feel thirsty.
+- Take it slower and cut down on effort until you are somewhere cooler.
+
+## Child with asthma, hot, outdoors (heat 35, AQHI 2)
+Index: 3 High
+Line: Air quality is good, but it's hot.
+For you: Child · Asthma · Outdoors now
+Advice levels: heat 4, AQHI 1 (single)
+Tiles: Move to shade · Drink water · Carry inhaler
+Detailed recommendations: shown
+Health risk: Heat exhaustion possible
+Based on: Child · Asthma · Outdoors now
+- Stop for a rest in the shade often, drink water, and tell an adult if you feel unwell.
+- Drink water regularly, before you feel thirsty.
+- Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+- Take it slower and cut down on effort until you are somewhere cooler.
 
 ## Older adult, hot, outdoors (heat 35, AQHI 2)
 Index: 3 High
 Line: Air quality is good, but it's hot.
 For you: Older adult · Outdoors now
-Tiles: Rest in shade · Drink before thirsty · Slow down
+Advice levels: heat 4, AQHI 1 (single)
+Tiles: Move to shade · Drink before thirsty · Slow down
 Detailed recommendations: shown
 Health risk: Heat exhaustion possible
 Based on: Older adult · Outdoors now
-- Take breaks in the shade if you're active outdoors.
+- Get out of the sun and into the shade now.
 - Drink water regularly; don't wait until you feel thirsty.
 - Take it slower and cut down on effort until you are somewhere cooler.
 
-## Other long-term condition, poor air only (heat 25, AQHI 9)
-Index: 4 Very High
-Line: It's not too hot, but air quality is very poor.
-For you: Long-term condition
-Tiles: Less exertion · Avoid busy roads · Less time outside
-Detailed recommendations: shown
-Health risk: Risk for everyone
-Based on: Long-term condition
-- Cut down on strenuous activity outdoors.
-- Keep away from busy roads, where traffic pollution is highest.
-- Cut down the time you spend outdoors.
-
-## Regular medicine, hot (heat 35, AQHI 2)
+## Older adult with asthma, hot, at home (heat 35, AQHI 2)
 Index: 3 High
 Line: Air quality is good, but it's hot.
-For you: General adult
-Tiles: Drink water · Rest in shade · Keep medicine cool
-Detailed recommendations: shown
-Health risk: Heat exhaustion possible
-Based on: General adult · Regular medicine
-- Drink water regularly, before you feel thirsty.
-- Take breaks in the shade if you're active outdoors.
-- Store your medicines somewhere cool, out of the sun and hot cars.
-Ask your doctor or pharmacist whether your medicine affects you in hot weather.
-
-## Several answers at once (heat 45, AQHI 2)
-Index: 4 Very High
-Line: Air quality is good, but it's very hot.
-For you: Asthma +1 · Indoors now
+For you: Older adult · Asthma · Indoors now
+Advice levels: heat 4, AQHI 1 (single)
 Tiles: Use air-con · Drink water · Carry inhaler
 Detailed recommendations: shown
-Health risk: Heat stroke possible
-Based on: Asthma, Older adult · Regular medicine · Indoors now
+Health risk: Heat exhaustion possible
+Based on: Older adult · Asthma · Indoors now
 - Use air conditioning to keep cool indoors.
 - Drink water regularly; don't wait until you feel thirsty.
 - Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
-- Store your medicines somewhere cool, out of the sun and hot cars.
-Ask your doctor or pharmacist whether your medicine affects you in hot weather.
+- If you need to go out, go in the early morning or evening, not the hottest hours.
 
-## Pregnant, outdoors, dangerous heat (heat 45, AQHI 2)
+## Older adult with asthma, high AQHI, warm (indoors) (heat 30, AQHI 7)
+Index: 3 High
+Line: Air quality is poor and it's warm.
+For you: Older adult · Asthma · Indoors now
+Advice levels: heat 3, AQHI 4 (dual)
+Tiles: Use air-con · Windows closed · Carry inhaler
+Detailed recommendations: shown
+Health risk: Tiredness possible / Risk for sensitive groups
+Based on: Older adult · Asthma · Indoors now
+- Use air conditioning to keep cool indoors.
+- Keep windows closed to keep polluted air out.
+- Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+- Drink water regularly; don't wait until you feel thirsty.
+
+## Older adult with asthma, high AQHI, warm (outdoors) (heat 30, AQHI 7)
+Index: 3 High
+Line: Air quality is poor and it's warm.
+For you: Older adult · Asthma · Outdoors now
+Advice levels: heat 3, AQHI 4 (dual)
+Tiles: Go indoors · Drink water · Carry inhaler
+Detailed recommendations: shown
+Health risk: Tiredness possible / Risk for sensitive groups
+Based on: Older adult · Asthma · Outdoors now
+- Go indoors to somewhere air-conditioned, with the windows closed.
+- Drink water regularly; don't wait until you feel thirsty.
+- Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+- Keep away from busy roads, where traffic pollution is highest.
+
+## Older adult with asthma, high AQHI, warm (transit) (heat 30, AQHI 7)
+Index: 3 High
+Line: Air quality is poor and it's warm.
+For you: Older adult · Asthma · On the move
+Advice levels: heat 3, AQHI 4 (dual)
+Tiles: Air-con, windows up · Carry water · Carry inhaler
+Detailed recommendations: shown
+Health risk: Tiredness possible / Risk for sensitive groups
+Based on: Older adult · Asthma · On the move
+- In a vehicle, keep the windows closed and the air-con on.
+- Take water with you and sip it on the way.
+- Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+- Go indoors as soon as you reach where you are going.
+- Drink water regularly; don't wait until you feel thirsty.
+
+## Older adult with asthma, high AQHI, warm (unknown) (heat 30, AQHI 7)
+Index: 3 High
+Line: Air quality is poor and it's warm.
+For you: Older adult · Asthma
+Advice levels: heat 3, AQHI 4 (dual)
+Tiles: Stay indoors · Use air-con · Carry inhaler
+Detailed recommendations: shown
+Health risk: Tiredness possible / Risk for sensitive groups
+Based on: Older adult · Asthma
+- Stay indoors as much as you can.
+- Use air conditioning to keep cool indoors.
+- Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+- Keep windows closed to keep polluted air out.
+- Drink water regularly; don't wait until you feel thirsty.
+
+## Child, outdoors, dangerous heat (heat 45, AQHI 2)
 Index: 4 Very High
 Line: Air quality is good, but it's very hot.
-For you: Pregnant · Outdoors now
-Tiles: Go indoors soon · Drink water · Rest often
+For you: Child · Outdoors now
+Advice levels: heat 5, AQHI 1 (single)
+Tiles: Go indoors now · Drink water · Stop activity
 Detailed recommendations: shown
 Health risk: Heat stroke possible
-Based on: Pregnant · Outdoors now
-- These conditions are riskier for you outdoors, so head indoors soon.
+Based on: Child · Outdoors now
+- Go indoors now and stay there until conditions improve.
 - Drink water regularly, before you feel thirsty.
-- Take regular breaks, keep cool and drink water.
+- Stop exercise or heavy work now and rest somewhere cool.
 
 ## Asthma, outdoors, very poor air (heat 25, AQHI 9)
 Index: 4 Very High
 Line: It's not too hot, but air quality is very poor.
 For you: Asthma · Outdoors now
-Tiles: Go indoors soon · Avoid busy roads · Carry inhaler
+Advice levels: heat 1, AQHI 5 (single)
+Tiles: Go indoors now · Avoid exertion · Carry inhaler
 Detailed recommendations: shown
 Health risk: Risk for everyone
-Based on: Asthma · Outdoors now
-- These conditions are riskier for you outdoors, so head indoors soon.
-- Keep away from busy roads, where traffic pollution is highest.
+Based on: Adult · Asthma · Outdoors now
+- Go indoors now and stay there until conditions improve.
+- Avoid strenuous activity, indoors or out.
 - Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+Bottom: Add your age for advice that fits you.
+
+## Earlier answer "Older adult", no birth year yet (heat 35, AQHI 2)
+Index: 3 High
+Line: Air quality is good, but it's hot.
+For you: Older adult · Indoors now
+Advice levels: heat 4, AQHI 1 (single)
+Tiles: Use air-con · Drink before thirsty · Avoid midday outings
+Detailed recommendations: shown
+Health risk: Heat exhaustion possible
+Based on: Older adult · Indoors now
+- Use air conditioning to keep cool indoors.
+- Drink water regularly; don't wait until you feel thirsty.
+- If you need to go out, go in the early morning or evening, not the hottest hours.
+Bottom: Add your age for advice that fits you.
 
 ## You (asthma) at Mum's home (heat 35, AQHI 7)
 Index: 3 High
 Line: It's hot and air quality is poor.
 For you: Asthma · Indoors now
+Advice levels: heat 4, AQHI 4 (dual)
 Tiles: Use air-con · Windows closed · Carry inhaler
 Detailed recommendations: shown
 Health risk: Heat exhaustion possible / Risk for sensitive groups
-Based on: Asthma · Indoors now
+Based on: Adult · Asthma · Indoors now
 - Use air conditioning to keep cool indoors.
 - Keep windows closed to keep polluted air out.
 - Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.
+- Drink water regularly, before you feel thirsty.
+Bottom: Add your age for advice that fits you.
 "
 `;

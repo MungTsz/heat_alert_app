@@ -4,98 +4,103 @@ import {
   AlertPerson,
   CaringFor,
   HazardKind,
-  IdentityGroup,
   PlaceAlertProfile,
 } from '../types/alerts';
 import {
   ADVICE_GROUP_PRECEDENCE,
-  DAILY_ACTIVITY_ADVICE_GROUP,
-  DAILY_ACTIVITY_ALERT_LEVELS,
+  AGE_GROUP_ADVICE_GROUP,
   DEFAULT_ALERT_PERSON,
   DEFAULT_PLACE_ALERT_PROFILE,
   HAZARD_KINDS,
-  IDENTITY_ADVICE_GROUP,
-  IDENTITY_ALERT_LEVELS,
-  MEDICINE_ADVICE_GROUP,
-  MEDICINE_ALERT_LEVELS,
-  PLACE_IDENTITY_GROUPS,
+  PERSON_ALERT_LEVELS,
+  SENSITIVITY_CONFIG,
   URGENT_LEVELS,
 } from '../config/alertConfig';
 import {
+  AGE_GROUP_COPY,
   CARING_FOR_COPY,
-  DAILY_ACTIVITY_COPY,
   HAZARD_COPY,
-  IDENTITY_COPY,
   LEVEL_SUMMARY_COPY,
   PERSON_SUMMARY_COPY,
   PLACE_ALERT_SUMMARY_COPY,
 } from '../config/alertCopy';
 import { rankOfLevel } from './hazardLevels';
+import { ageGroupFor, ageGroupOf, isValidBirthYear, sensitivityOf } from './personGroup';
 import { StoredAlertProfile, migrateStoredProfile } from './profileMigration';
-
-// ---- Identities ------------------------------------------------------------
-
-// A valid identities answer: known values only, each once, in the order the
-// pickers list them (so two equal answers compare equal), General adult only
-// on its own, and never empty — nothing ticked means General adult.
-export const normalizeIdentities = (
-  identities: readonly IdentityGroup[] | undefined,
-): IdentityGroup[] => {
-  const picked = PLACE_IDENTITY_GROUPS.filter(id => identities?.includes(id));
-  const specific = picked.filter(id => id !== 'general');
-  return specific.length > 0 ? specific : ['general'];
-};
-
-// One tap in the multi-select. Ticking any group unticks General adult;
-// ticking General adult unticks the rest (it means "none of these");
-// unticking the last group goes back to General adult.
-export const toggleIdentity = (
-  identities: readonly IdentityGroup[],
-  id: IdentityGroup,
-): IdentityGroup[] => {
-  if (id === 'general') return ['general'];
-  return identities.includes(id)
-    ? normalizeIdentities(identities.filter(other => other !== id))
-    : normalizeIdentities([...identities.filter(other => other !== 'general'), id]);
-};
 
 // ---- Person ----------------------------------------------------------------
 
+// Just the AlertPerson answers of a profile (or detail item), with the
+// assumed age group only when there is one.
 export const personOf = (person: AlertPerson): AlertPerson => ({
-  identities: person.identities,
-  takesRegularMedicine: person.takesRegularMedicine,
-  dailyActivity: person.dailyActivity,
+  birthYear: person.birthYear,
+  hasAsthma: person.hasAsthma,
+  ...(person.assumedAgeGroup ? { assumedAgeGroup: person.assumedAgeGroup } : {}),
 });
 
+// A valid person: a birth year the question would accept (anything else is
+// "not given"), a real yes / no for asthma.
+export const normalizePerson = (
+  person: Partial<AlertPerson> | undefined,
+  nowMs: number = Date.now(),
+): AlertPerson => {
+  const year = person?.birthYear;
+  return personOf({
+    birthYear: typeof year === 'number' && isValidBirthYear(year, nowMs) ? year : null,
+    hasAsthma: person?.hasAsthma === true,
+    assumedAgeGroup: person?.assumedAgeGroup,
+  });
+};
+
 export const samePerson = (a: AlertPerson, b: AlertPerson): boolean =>
-  a.takesRegularMedicine === b.takesRegularMedicine &&
-  a.dailyActivity === b.dailyActivity &&
-  normalizeIdentities(a.identities).join() === normalizeIdentities(b.identities).join();
+  a.birthYear === b.birthYear &&
+  a.hasAsthma === b.hasAsthma &&
+  a.assumedAgeGroup === b.assumedAgeGroup;
 
 // ---- Stored profiles -------------------------------------------------------
 
-// Drops the "please check" flag — saving a profile is the check.
-export const withoutReview = (profile: PlaceAlertProfile): PlaceAlertProfile => {
-  const next = { ...profile };
-  delete next.needsReview;
-  return next;
-};
-
 // A stored profile with every field filled in. Bookmarks saved before
-// profiles existed, profiles in the old one-audience shape (converted by
-// profileMigration), and saves from a future version with extra hazards all
-// get a complete, valid profile without a storage migration.
+// profiles existed, profiles from earlier versions of the questions
+// (converted by profileMigration), and saves from a future version with
+// extra hazards all get a complete, valid profile without a storage
+// migration.
 export const resolveAlertProfile = (
   stored: StoredAlertProfile | undefined,
+  nowMs: number = Date.now(),
 ): PlaceAlertProfile => {
-  const migrated = migrateStoredProfile(stored);
+  const migrated = migrateStoredProfile(stored, nowMs);
   const profile: PlaceAlertProfile = {
     ...DEFAULT_PLACE_ALERT_PROFILE,
     ...migrated,
-    identities: normalizeIdentities(migrated?.identities),
     hazards: { ...DEFAULT_PLACE_ALERT_PROFILE.hazards, ...migrated?.hazards },
   };
-  return profile.needsReview ? profile : withoutReview(profile);
+  // Re-checked rather than spread, so a stray field can't slip through.
+  delete profile.assumedAgeGroup;
+  const next: PlaceAlertProfile = { ...profile, ...normalizePerson(migrated, nowMs) };
+  if (!next.needsReview) delete next.needsReview;
+  return next;
+};
+
+// Saving a profile is the check its needsReview asked for, so the flag goes
+// — and with it the age group assumed from an earlier answer: whether or
+// not a birth year was given, the answers are now the person's own. An
+// Advanced level that is now the same as the answers' own is dropped too
+// (a birth year can make a level kept from an earlier answer the
+// suggested one), so "follows the answers" keeps one representation.
+export const withoutReview = (
+  profile: PlaceAlertProfile,
+  nowMs: number = Date.now(),
+): PlaceAlertProfile => {
+  const confirmed: PlaceAlertProfile = { ...profile };
+  delete confirmed.needsReview;
+  delete confirmed.assumedAgeGroup;
+  return HAZARD_KINDS.reduce(
+    (next, hazard) =>
+      next.levelOverride?.[hazard] === personAlertLevelFor(next, hazard, nowMs)
+        ? withAlertLevel(next, hazard, null, nowMs)
+        : next,
+    confirmed,
+  );
 };
 
 // A saved place's profile, complete, with its person taken from "About
@@ -104,19 +109,22 @@ export const resolveAlertProfile = (
 export const resolvePlaceAlertProfile = (
   stored: StoredAlertProfile | undefined,
   aboutYou: AlertPerson,
+  nowMs: number = Date.now(),
 ): PlaceAlertProfile => {
-  const profile = resolveAlertProfile(stored);
+  const profile = resolveAlertProfile(stored, nowMs);
   // Saved before followsAboutYou existed: a place for yourself left on the
-  // General adult default was never really answered (the old flow
-  // preselected it), so it follows About you; any other choice was a real
-  // answer and is kept.
+  // default was never really answered (the old flow preselected it), so it
+  // follows About you; any other answer was a real one and is kept.
   const follows =
     profile.caringFor === 'self' &&
-    (stored?.followsAboutYou ?? samePerson(profile, DEFAULT_ALERT_PERSON));
-  return follows
-    ? // Nothing to check here: its answers are About you's.
-      { ...withoutReview(profile), ...personOf(aboutYou), followsAboutYou: true }
-    : { ...profile, followsAboutYou: false };
+    (stored?.followsAboutYou ?? samePerson(personOf(profile), DEFAULT_ALERT_PERSON));
+  if (!follows) return { ...profile, followsAboutYou: false };
+  // Nothing to check here: its answers are About you's (which asks for its
+  // own check). Any level kept from an earlier answer stays under Advanced.
+  const place: PlaceAlertProfile = { ...profile };
+  delete place.needsReview;
+  delete place.assumedAgeGroup;
+  return { ...place, ...personOf(aboutYou), followsAboutYou: true };
 };
 
 // "For myself" means "the same as me" until shown otherwise, so switching
@@ -128,7 +136,7 @@ export const withCaringFor = (
   aboutYou: AlertPerson,
 ): PlaceAlertProfile =>
   caringFor === 'self'
-    ? { ...profile, ...personOf(aboutYou), caringFor, followsAboutYou: true }
+    ? { ...withPerson(profile, aboutYou), caringFor, followsAboutYou: true }
     : { ...profile, caringFor, followsAboutYou: false };
 
 // Sets who is at a place. Answering exactly as About you at a place for
@@ -139,33 +147,37 @@ export const withPlacePerson = (
   person: AlertPerson,
   aboutYou: AlertPerson,
 ): PlaceAlertProfile => ({
-  ...profile,
-  ...personOf(person),
+  ...withPerson(profile, person),
   followsAboutYou: profile.caringFor === 'self' && samePerson(person, aboutYou),
 });
 
+// Replaces the AlertPerson answers — an assumed age group the new answers
+// don't carry is dropped rather than left behind by the spread.
+export const withPerson = (profile: PlaceAlertProfile, person: AlertPerson): PlaceAlertProfile => {
+  const next: PlaceAlertProfile = { ...profile };
+  delete next.assumedAgeGroup;
+  return { ...next, ...personOf(person) };
+};
+
 // ---- Alert levels ----------------------------------------------------------
 
-// The level a person's answers start alerts at for one hazard: the most
-// careful (lowest) level any identity, the medicine answer or the daily
-// pattern asks for. General adult's level seeds it — every other answer is
-// at least as careful — so a hazard no answer mentions still has a level.
-export const personAlertLevelFor = (person: AlertPerson, hazard: HazardKind): string => {
-  const candidates = [
-    ...normalizeIdentities(person.identities).map(id => IDENTITY_ALERT_LEVELS[id][hazard]),
-    person.takesRegularMedicine ? MEDICINE_ALERT_LEVELS[hazard] : undefined,
-    DAILY_ACTIVITY_ALERT_LEVELS[person.dailyActivity][hazard],
-  ].filter((level): level is NonNullable<typeof level> => level !== undefined);
-  return candidates.reduce<string>(
-    (most, level) => (rankOfLevel(hazard, level) < rankOfLevel(hazard, most) ? level : most),
-    IDENTITY_ALERT_LEVELS.general[hazard],
-  );
-};
+// The level a person's answers start alerts at for one hazard: the general
+// adult's, or one level earlier for anyone sensitive to that hazard (a
+// child, an older adult, anyone with asthma) — the same step their advice
+// moves by (personGroup.adviceLevelOf).
+export const personAlertLevelFor = (
+  person: AlertPerson,
+  hazard: HazardKind,
+  nowMs: number = Date.now(),
+): string => PERSON_ALERT_LEVELS[sensitivityOf(person, hazard, nowMs)][hazard];
 
 // The level this place starts alerting at: the Advanced override if set,
 // otherwise its answers' level.
-export const alertLevelFor = (profile: PlaceAlertProfile, hazard: HazardKind): string =>
-  profile.levelOverride?.[hazard] ?? personAlertLevelFor(profile, hazard);
+export const alertLevelFor = (
+  profile: PlaceAlertProfile,
+  hazard: HazardKind,
+  nowMs: number = Date.now(),
+): string => profile.levelOverride?.[hazard] ?? personAlertLevelFor(profile, hazard, nowMs);
 
 export const hasLevelOverride = (profile: PlaceAlertProfile, hazard: HazardKind): boolean =>
   profile.levelOverride?.[hazard] !== undefined;
@@ -179,9 +191,10 @@ export const withAlertLevel = (
   profile: PlaceAlertProfile,
   hazard: HazardKind,
   level: string | null,
+  nowMs: number = Date.now(),
 ): PlaceAlertProfile => {
   const levelOverride: Record<string, string> = { ...profile.levelOverride };
-  if (level === null || level === personAlertLevelFor(profile, hazard)) {
+  if (level === null || level === personAlertLevelFor(profile, hazard, nowMs)) {
     delete levelOverride[hazard];
   } else {
     levelOverride[hazard] = level;
@@ -195,19 +208,32 @@ export const withAlertLevel = (
   return next;
 };
 
+// Back to the levels the answers give, for every hazard.
+export const withoutLevelOverrides = (profile: PlaceAlertProfile): PlaceAlertProfile => {
+  const next: PlaceAlertProfile = { ...profile };
+  delete next.levelOverride;
+  return next;
+};
+
 // "Heat index Danger · Air quality Very High" — the levels this profile
 // alerts at, overrides included, for a collapsed settings row.
-export const summarizeAlertLevels = (profile: PlaceAlertProfile): string =>
+export const summarizeAlertLevels = (
+  profile: PlaceAlertProfile,
+  nowMs: number = Date.now(),
+): string =>
   HAZARD_KINDS.some(h => profile.hazards[h])
     ? HAZARD_KINDS.map(h =>
         profile.hazards[h]
-          ? LEVEL_SUMMARY_COPY.level(HAZARD_COPY[h].name, alertLevelFor(profile, h))
+          ? LEVEL_SUMMARY_COPY.level(HAZARD_COPY[h].name, alertLevelFor(profile, h, nowMs))
           : LEVEL_SUMMARY_COPY.off(HAZARD_COPY[h].name),
       ).join(LEVEL_SUMMARY_COPY.separator)
     : LEVEL_SUMMARY_COPY.allOff;
 
-export const alertRankFor = (profile: PlaceAlertProfile, hazard: HazardKind): number =>
-  rankOfLevel(hazard, alertLevelFor(profile, hazard));
+export const alertRankFor = (
+  profile: PlaceAlertProfile,
+  hazard: HazardKind,
+  nowMs: number = Date.now(),
+): number => rankOfLevel(hazard, alertLevelFor(profile, hazard, nowMs));
 
 export const urgentRankFor = (hazard: HazardKind): number =>
   rankOfLevel(hazard, URGENT_LEVELS[hazard]);
@@ -217,41 +243,45 @@ export const alertEventKey = (placeId: string, hazard: HazardKind): string =>
 
 // ---- Advice ----------------------------------------------------------------
 
-// Which push advice sentence fits one person for one hazard: of the groups
-// their answers ask for, the first in ADVICE_GROUP_PRECEDENCE.
-export const adviceGroupFor = (person: AlertPerson, hazard: HazardKind): AdviceGroup => {
-  const asked = new Set<AdviceGroup>([
-    ...normalizeIdentities(person.identities).map(id => IDENTITY_ADVICE_GROUP[id]),
-    DAILY_ACTIVITY_ADVICE_GROUP[person.dailyActivity],
-  ]);
-  const medicine = person.takesRegularMedicine ? MEDICINE_ADVICE_GROUP[hazard] : undefined;
-  if (medicine) asked.add(medicine);
+// Which push advice sentence fits one person for one hazard: asthma's when
+// they have it (and asthma counts for that hazard), else their age group's.
+export const adviceGroupFor = (
+  person: AlertPerson,
+  hazard: HazardKind,
+  nowMs: number = Date.now(),
+): AdviceGroup => {
+  const asked = new Set<AdviceGroup>([AGE_GROUP_ADVICE_GROUP[ageGroupFor(person, nowMs)]]);
+  if (person.hasAsthma && SENSITIVITY_CONFIG.asthma[hazard] !== 'general') asked.add('asthma');
   return ADVICE_GROUP_PRECEDENCE.find(group => asked.has(group)) ?? 'general';
 };
 
 // ---- Summaries -------------------------------------------------------------
 
-// "Older adult (65+), Asthma".
-export const summarizeIdentities = (identities: readonly IdentityGroup[]): string =>
-  normalizeIdentities(identities)
-    .map(id => IDENTITY_COPY[id].label)
-    .join(PERSON_SUMMARY_COPY.identitySeparator);
-
-// "Often outdoors · Regular medicine" — the two answers besides who.
-export const summarizeDailyLife = (person: AlertPerson): string =>
+// "Older adult · Asthma", "Adult" — who the app takes the person to be.
+export const summarizePerson = (person: AlertPerson, nowMs: number = Date.now()): string =>
   [
-    DAILY_ACTIVITY_COPY[person.dailyActivity].label,
-    ...(person.takesRegularMedicine ? [PERSON_SUMMARY_COPY.medicine] : []),
+    AGE_GROUP_COPY[ageGroupFor(person, nowMs)].label,
+    ...(person.hasAsthma ? [PERSON_SUMMARY_COPY.asthma] : []),
   ].join(PERSON_SUMMARY_COPY.partSeparator);
 
-// One line for a place card, e.g. "Older adult (65+) · For family or
+// "Born 1958", or that no year was given — the answer the age group comes
+// from, so a wrong group can be traced to it.
+export const summarizeBirthYear = (person: AlertPerson, nowMs: number = Date.now()): string =>
+  ageGroupOf(person.birthYear, nowMs) !== null && person.birthYear !== null
+    ? PERSON_SUMMARY_COPY.born(person.birthYear)
+    : PERSON_SUMMARY_COPY.noBirthYear;
+
+// One line for a place card, e.g. "Older adult · Asthma · For family or
 // others", "Alerts off" when both hazards are switched off, or a request to
-// check answers converted from the old one-choice question.
-export const summarizeAlertProfile = (profile: PlaceAlertProfile): string => {
+// check answers converted from earlier questions.
+export const summarizeAlertProfile = (
+  profile: PlaceAlertProfile,
+  nowMs: number = Date.now(),
+): string => {
   if (!HAZARD_KINDS.some(h => profile.hazards[h])) return PLACE_ALERT_SUMMARY_COPY.off;
   if (profile.needsReview) return PLACE_ALERT_SUMMARY_COPY.needsReview;
   return PLACE_ALERT_SUMMARY_COPY.summary(
-    summarizeIdentities(profile.identities),
+    summarizePerson(profile, nowMs),
     CARING_FOR_COPY[profile.caringFor],
   );
 };

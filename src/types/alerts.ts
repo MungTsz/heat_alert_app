@@ -4,42 +4,31 @@ import type { AqhiLevel, HeatLevel } from './settings';
 // The two peer hazards every alert feature must treat the same way.
 export type HazardKind = 'heat' | 'aqhi';
 
-// "Who are you?" / "Who's usually here?" — asked instead of a numeric
-// threshold, because people know who they are far better than they know
-// what an index value means. Several can apply (pregnant AND asthma), so it
-// is a list. Options describe people, never "risk": older adults rarely see
-// themselves as high-risk, so a "vulnerable?" question gets answered "no".
-// The levels each one maps to live in alertConfig.ts. Health data: kept on
-// the phone only (see BookmarkEntry.alertProfile).
-export type IdentityGroup =
-  | 'general' // general adult — only ever on its own
-  | 'older' // older adult (65+)
-  | 'pregnant'
-  | 'asthma'
-  | 'heartLung' // heart or other lung condition
-  | 'otherChronic' // other long-term condition, e.g. kidney disease, diabetes
-  | 'child'; // places only: never offered for "Who are you?"
+// Age group, worked out by the app from a birth year (utils/personGroup.ts)
+// — never picked by the user, so nobody has to judge whether they count as
+// "older" (older adults rarely see themselves that way). The boundaries
+// live in alertConfig.ts (AGE_GROUP_CONFIG).
+export type AgeGroup = 'child' | 'adult' | 'older';
 
-// "Where do you spend most of your day?" — the everyday pattern, asked once.
-// Where someone is right now is a separate, automatic question (not built yet).
-export type DailyActivity = 'indoors' | 'outdoors';
-
-// Whoever a profile is about — the phone's owner (About you) or the people
-// at a place. These three answers decide the alert level and the advice.
+// Whoever a profile is about — the phone's owner (About you) or the person
+// at a place. Only two facts are asked: the birth year and asthma. Health
+// data: kept on the phone only (see BookmarkEntry.alertProfile).
 export type AlertPerson = {
-  // Never empty: ['general'] alone, or any mix of the others (never general
-  // with others). Write it through toggleIdentity / normalizeIdentities.
-  identities: IdentityGroup[];
-  // Asked without the medicine's name: the app never judges a medicine,
-  // only lowers the heat level and suggests asking a doctor or pharmacist.
-  takesRegularMedicine: boolean;
-  dailyActivity: DailyActivity;
+  // null = not given (the question can be skipped): treated as an adult.
+  birthYear: number | null;
+  // An extra condition on top of any age group ("older adult + asthma").
+  hasAsthma: boolean;
+  // Carried over from an answer saved before the birth-year question
+  // ("Older adult (65+)", a place's "Child"): the age group assumed until a
+  // birth year is given or the person confirms their details. Present only
+  // on converted profiles and message-log items (profileMigration).
+  assumedAgeGroup?: AgeGroup;
 };
 
-// Which of the push advice sentences fits: the careful one (any group that
-// needs more care), the outdoor-work one, or the everyday one. Push advice
-// stays at this coarse grain for now.
-export type AdviceGroup = 'general' | 'sensitive' | 'outdoor';
+// Which push advice sentence fits (alertCopy's HEAT_ADVICE / AQHI_ADVICE):
+// one per kind of person. Asthma beats the age group — its advice is the
+// most specific (adviceGroupFor).
+export type AdviceGroup = 'general' | 'child' | 'older' | 'asthma';
 
 // Set up for myself, or for a family member / someone else. A family place
 // gets "call to remind them" wording — research shows older adults act on
@@ -49,19 +38,21 @@ export type CaringFor = 'self' | 'family';
 export type PlaceAlertProfile = AlertPerson & {
   caringFor: CaringFor;
   hazards: Record<HazardKind, boolean>;
-  // Advanced: replaces the audience's default alert level for one hazard.
-  // Absent = follow the audience, which is what almost everyone should use.
+  // Advanced: replaces the answers' alert level for one hazard. Absent =
+  // follow the answers, which is what almost everyone should use. Also
+  // where profileMigration keeps an earlier, more careful level the new
+  // questions no longer give (with needsReview).
   levelOverride?: { heat?: HeatLevel; aqhi?: AqhiLevel };
-  // Places only, and only 'self' ones: the three AlertPerson answers are the
+  // Places only, and only 'self' ones: the AlertPerson answers are the
   // owner's "About you" answers, looked up on every read, so changing About
   // you moves all of your own places with it. Absent on About you itself and
   // on places saved before it existed — read places through
   // resolvePlaceAlertProfile().
   followsAboutYou?: boolean;
-  // The answers were converted from the old one-choice audience and were a
-  // guess ("Older adult, child or pregnant" became Older adult), so the
-  // person is asked to check them once. Cleared by saving the profile.
-  // Present only when true.
+  // The answers were converted from an earlier set of questions: an age
+  // group is only assumed (no birth year yet), or an earlier, more careful
+  // level was kept under Advanced. The person is asked to check them once;
+  // saving the profile clears it. Present only when true.
   needsReview?: boolean;
 };
 

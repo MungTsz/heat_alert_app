@@ -1,7 +1,6 @@
 // src/hooks/useLocationContext.ts
 import { useCallback, useEffect, useState } from 'react';
 import { LOCATION_CONTEXT_CONFIG } from '../config/exposureTrackingConfig';
-import { DailyActivity } from '../types/alerts';
 import { KnownLocationContext, LocationContext, LocationContextSource } from '../types/envi';
 import { getRecentFixes, recordCurrentPosition } from '../services/deviceTrackingService';
 import {
@@ -24,8 +23,6 @@ import { useExposureTrackingSettings } from './useExposureTrackingSettings';
 type Options = {
   // Saved places (all indoor), hidden ones included.
   places: readonly ContextPlace[];
-  // About you's daily answer — the guess when tracking is off.
-  dailyActivity: DailyActivity;
   // Home's own GPS fix, for when tracking has nothing fresher.
   fallbackPosition: Coordinates | null;
 };
@@ -47,7 +44,6 @@ export type LocationContextState = {
 // for the current stay. Everything stays on the phone.
 export const useLocationContext = ({
   places,
-  dailyActivity,
   fallbackPosition,
 }: Options): LocationContextState => {
   const { enabled: trackingOn, loading: trackingLoading } = useExposureTrackingSettings();
@@ -115,14 +111,13 @@ export const useLocationContext = ({
   }, []);
 
   // Until the tracking setting has loaded, nothing is known yet — better
-  // general advice for a moment than a guess from the daily answer.
+  // general advice for a moment than a wrong guess.
   const resolved = trackingLoading
     ? { context: 'unknown' as const, source: 'none' as const }
     : resolveLocationContext({
         trackingOn,
         fixes,
         places,
-        dailyActivity,
         override,
         position,
         nowMs,

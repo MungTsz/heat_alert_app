@@ -1,10 +1,17 @@
-import { EnviAdviceFor, GENERAL_ADVICE_FOR, enviKeywordsFor } from '../enviKeywords';
+import {
+  EnviAdviceFor,
+  GENERAL_ADVICE_FOR,
+  adviceCaseOf,
+  adviceLevelsFor,
+  enviKeywordsFor,
+} from '../enviKeywords';
 import { HAZARD_LEVELS } from '../hazardLevels';
 import { DEFAULT_ALERT_PERSON, HAZARD_KINDS } from '../../config/alertConfig';
 import { ENVI_ACTION_COPY, ENVI_WARNING_COPY } from '../../config/alertCopy';
 import { ENVI_CONFIG, ENVI_LEVELS } from '../../config/enviConfig';
 import {
   ENVI_CALM_ACTIONS,
+  ENVI_CONFLICTS,
   ENVI_DUAL_ACTIONS,
   ENVI_ESCALATION,
   ENVI_HAZARD_ACTIONS,
@@ -12,7 +19,7 @@ import {
   ENVI_PERSON_TIPS,
 } from '../../config/enviKeywords';
 import { ENVI_ACTION_ICONS } from '../../config/enviKeywordIcons';
-import { AlertPerson, HazardKind, IdentityGroup } from '../../types/alerts';
+import { AlertPerson, HazardKind } from '../../types/alerts';
 import { EnviActionId, LocationContext } from '../../types/envi';
 
 // lucide-react-native ships ESM Jest can't parse. Each icon becomes its own
@@ -32,10 +39,20 @@ const LOW: Record<HazardKind, number> = { heat: 25, aqhi: 2 };
 
 const CONTEXTS: readonly LocationContext[] = ['indoors', 'outdoors', 'transit', 'unknown'];
 
-// Noon HKT on the given month's 15th.
+// Noon HKT on the given month's 15th (2026).
 const hkNoon = (month: number) => Date.UTC(2026, month - 1, 15, 4);
 const SUMMER = hkNoon(8);
 const WINTER = hkNoon(1);
+
+// The six kinds of people (birth years for 2026).
+const PEOPLE: Record<string, Partial<AlertPerson>> = {
+  adult: {},
+  adultAsthma: { hasAsthma: true },
+  child: { birthYear: 2018 },
+  childAsthma: { birthYear: 2018, hasAsthma: true },
+  older: { birthYear: 1950 },
+  olderAsthma: { birthYear: 1950, hasAsthma: true },
+};
 
 const adviceFor = (
   person: Partial<AlertPerson> = {},
@@ -46,75 +63,114 @@ const adviceFor = (
   source: context === 'unknown' ? 'none' : 'tracking',
 });
 
-const who = (...identities: IdentityGroup[]) => ({ identities });
+const keywords = (
+  heat: number | null,
+  aqhi: number | null,
+  nowMs: number,
+  person: Partial<AlertPerson> = {},
+  context: LocationContext = 'unknown',
+) => enviKeywordsFor({ heat, aqhi }, nowMs, adviceFor(person, context));
 
 describe('enviKeywordsFor — general advice', () => {
   it('shows nothing without readings', () => {
-    expect(enviKeywordsFor({ heat: null, aqhi: null }, SUMMER)).toEqual({
-      warnings: [],
-      actions: [],
-      sheetActions: [],
-      medicineNote: false,
-    });
+    expect(keywords(null, null, SUMMER)).toEqual({ warnings: [], actions: [], sheetActions: [] });
   });
 
   it('shows only the calm tile at level 1, whoever and wherever', () => {
-    expect(enviKeywordsFor({ heat: 25, aqhi: 2 }, SUMMER)).toMatchObject({
-      warnings: [],
-      actions: ['enjoyOutdoors'],
-    });
-    expect(enviKeywordsFor({ heat: null, aqhi: 2 }, SUMMER).actions).toEqual(['enjoyOutdoors']);
-    const asthmaOutdoors = adviceFor({ ...who('asthma'), takesRegularMedicine: true }, 'outdoors');
-    expect(enviKeywordsFor({ heat: 25, aqhi: 2 }, SUMMER, asthmaOutdoors)).toMatchObject({
-      actions: ['enjoyOutdoors'],
-      sheetActions: ['enjoyOutdoors'],
-      medicineNote: false,
-    });
+    expect(keywords(25, 2, SUMMER)).toMatchObject({ warnings: [], actions: ['enjoyOutdoors'] });
+    expect(keywords(null, 2, SUMMER).actions).toEqual(['enjoyOutdoors']);
+    // Level 1 is not moved up for anyone: calm air, and heat's level 1
+    // includes cold days.
+    Object.values(PEOPLE).forEach(person =>
+      CONTEXTS.forEach(context =>
+        expect(keywords(25, 2, SUMMER, person, context)).toEqual({
+          warnings: [],
+          actions: ['enjoyOutdoors'],
+          sheetActions: ['enjoyOutdoors'],
+        }),
+      ),
+    );
   });
 
-  it('gives the higher hazard’s chip and tiles', () => {
-    expect(enviKeywordsFor({ heat: 45, aqhi: 5 }, WINTER)).toMatchObject({
+  it('only one hazard of concern: its chip and its tiles', () => {
+    expect(keywords(45, 2, WINTER)).toMatchObject({
       warnings: ['Heat stroke possible'],
       actions: ['avoidMidday', 'stayCool', 'drinkWater'],
     });
-    expect(enviKeywordsFor({ heat: 30, aqhi: 9 }, SUMMER)).toMatchObject({
+    expect(keywords(25, 9, SUMMER)).toMatchObject({
       warnings: ['Risk for everyone'],
       actions: ['lessExertion', 'avoidBusyRoads', 'lessTimeOutside'],
     });
   });
 
   it('uses the one hazard there is when the other is missing', () => {
-    expect(enviKeywordsFor({ heat: 55, aqhi: null }, WINTER)).toMatchObject({
+    expect(keywords(55, null, WINTER)).toMatchObject({
       warnings: ['Heat stroke likely'],
       actions: ['stayIndoors', 'stayCool', 'drinkWater'],
     });
   });
 
-  it('breaks a tie below level 3 by season — heat June to November, AQHI December to May', () => {
-    expect(enviKeywordsFor({ heat: 30, aqhi: 5 }, SUMMER).warnings).toEqual(['Tiredness possible']);
-    expect(enviKeywordsFor({ heat: 30, aqhi: 5 }, WINTER).warnings).toEqual(['Mild risk']);
+  it('both of concern: the higher leads, the other adds a tile, both chips', () => {
+    expect(keywords(45, 5, SUMMER)).toMatchObject({
+      warnings: ['Heat stroke possible', 'Mild risk'],
+      // "Avoid midday" goes: rush hours are no safer on a poor-air day.
+      actions: ['stayCool', 'watchSymptoms', 'drinkWater'],
+    });
   });
 
-  it('gives both chips and the fixed combined tiles when both hazards reach level 3', () => {
+  it('breaks a tie by season — heat June to November, AQHI December to May', () => {
+    expect(keywords(30, 5, SUMMER)).toMatchObject({
+      warnings: ['Tiredness possible', 'Mild risk'],
+      actions: ['drinkWater', 'restInShade', 'watchSymptoms'],
+    });
+    expect(keywords(30, 5, WINTER)).toMatchObject({
+      warnings: ['Mild risk', 'Tiredness possible'],
+      actions: ['watchSymptoms', 'drinkWater', 'restInShade'],
+    });
+  });
+
+  it('gives both chips and the fixed combined tiles when both reach the dual level', () => {
     const expected = {
       warnings: ['Heat exhaustion possible', 'Risk for sensitive groups'],
       actions: ['stayIndoors', 'airConOn', 'windowsClosed'],
     };
-    expect(enviKeywordsFor({ heat: 35, aqhi: 7 }, SUMMER)).toMatchObject(expected);
+    expect(keywords(35, 7, SUMMER)).toMatchObject(expected);
     // The same whatever the season, and whichever hazard is higher.
-    expect(enviKeywordsFor({ heat: 35, aqhi: 7 }, WINTER)).toMatchObject(expected);
-    expect(enviKeywordsFor({ heat: 55, aqhi: 7 }, WINTER).actions).toEqual(
-      ENVI_DUAL_ACTIONS.unknown,
-    );
+    expect(keywords(35, 7, WINTER)).toMatchObject(expected);
+    expect(keywords(55, 7, WINTER).actions).toEqual(ENVI_DUAL_ACTIONS.unknown);
+  });
+});
+
+describe('adviceCaseOf', () => {
+  it.each([
+    [{ heat: 1, aqhi: 1 }, 'calm'],
+    [{ heat: null, aqhi: 1 }, 'calm'],
+    [{ heat: 2, aqhi: 1 }, 'single'],
+    [{ heat: null, aqhi: 4 }, 'single'],
+    [{ heat: 2, aqhi: 2 }, 'both'],
+    [{ heat: 5, aqhi: 2 }, 'both'],
+    [{ heat: ENVI_CONFIG.dualAdviceMinLevel, aqhi: ENVI_CONFIG.dualAdviceMinLevel }, 'dual'],
+  ] as const)('%j → %s', (levels, expected) => {
+    expect(adviceCaseOf(levels)).toBe(expected);
   });
 
-  it('does not combine when only one hazard reaches level 3', () => {
-    expect(enviKeywordsFor({ heat: 45, aqhi: 5 }, SUMMER).warnings).toHaveLength(1);
+  it('moves a sensitive person’s levels, never the index', () => {
+    // Older adult, Caution heat and Moderate air: advice levels 3 and 3.
+    expect(adviceLevelsFor({ heat: 30, aqhi: 5 }, { birthYear: 1950, hasAsthma: false }, SUMMER)).toEqual({
+      heat: 3,
+      aqhi: 3,
+    });
+    expect(adviceCaseOf(adviceLevelsFor({ heat: 30, aqhi: 5 }, DEFAULT_ALERT_PERSON, SUMMER))).toBe('both');
+    expect(keywords(30, 5, SUMMER, PEOPLE.older, 'indoors').actions).toEqual([
+      'airConOn',
+      'windowsClosed',
+      'drinkBeforeThirsty',
+    ]);
   });
 });
 
 describe('enviKeywordsFor — where you are', () => {
-  // Every hazard × level × context, for a general adult: exactly the table.
+  // Every hazard × level × context, for an adult: exactly the table.
   HAZARD_KINDS.forEach(hazard => {
     HAZARD_LEVELS[hazard].slice(1).forEach(level => {
       it.each(CONTEXTS)(`${hazard} ${level}, %s: the table's tiles`, context => {
@@ -130,10 +186,25 @@ describe('enviKeywordsFor — where you are', () => {
     });
   });
 
+  // A sensitive person gets the table's tiles one level up.
+  HAZARD_KINDS.forEach(hazard => {
+    HAZARD_LEVELS[hazard].slice(1, -1).forEach((level, i) => {
+      it(`${hazard} ${level}, child indoors: the next level's tiles`, () => {
+        const other: HazardKind = hazard === 'heat' ? 'aqhi' : 'heat';
+        const current = { [hazard]: SAMPLE_VALUE[hazard][level], [other]: LOW[other] } as Record<
+          HazardKind,
+          number
+        >;
+        const next = HAZARD_LEVELS[hazard][i + 2];
+        expect(enviKeywordsFor(current, SUMMER, adviceFor(PEOPLE.child, 'indoors')).actions).toEqual(
+          ENVI_HAZARD_ACTIONS[hazard][next].indoors,
+        );
+      });
+    });
+  });
+
   it.each(CONTEXTS)('heat and poor air together, %s: the fixed combined set', context => {
-    expect(
-      enviKeywordsFor({ heat: 45, aqhi: 9 }, SUMMER, adviceFor({}, context)).actions,
-    ).toEqual(ENVI_DUAL_ACTIONS[context]);
+    expect(keywords(45, 9, SUMMER, {}, context).actions).toEqual(ENVI_DUAL_ACTIONS[context]);
   });
 
   it('never tells someone outdoors or on the move to use air-con at home', () => {
@@ -151,136 +222,166 @@ describe('enviKeywordsFor — where you are', () => {
   it('advises the owner wherever they are — at Mum’s home it is the owner’s indoor advice', () => {
     // Visiting an older parent: indoors (a saved place), advice for the
     // owner's asthma, never the older adult's "Drink before thirsty".
-    const atMums = enviKeywordsFor({ heat: 45, aqhi: 2 }, SUMMER, adviceFor(who('asthma'), 'indoors'));
-    expect(atMums.actions).toEqual(['airConOn', 'drinkWater', 'carryInhaler']);
+    const atMums = keywords(45, 2, SUMMER, PEOPLE.adultAsthma, 'indoors');
+    expect(atMums.actions).toEqual(['stayIndoors', 'airConOn', 'carryInhaler']);
     expect(atMums.sheetActions).not.toContain('drinkBeforeThirsty');
   });
 });
 
-describe('enviKeywordsFor — who you are', () => {
-  it('adds the person’s tip in a free slot', () => {
-    expect(
-      enviKeywordsFor({ heat: 30, aqhi: 2 }, SUMMER, adviceFor(who('pregnant'), 'indoors')).actions,
-    ).toEqual(['drinkWater', 'keepRoomsCool', 'restOften']);
+describe('enviKeywordsFor — contradictions', () => {
+  it('heat’s "Keep rooms cool" becomes "Air-con, windows closed" next to poor air', () => {
+    const result = keywords(30, 9, WINTER, PEOPLE.adult, 'indoors');
+    expect(result.actions).toEqual(['airConWindowsClosed', 'exerciseIndoors', 'drinkWater']);
+    expect(result.sheetActions).not.toContain('keepRoomsCool');
+    expect(result.sheetActions).not.toContain('windowsClosed');
   });
 
-  it('puts the person’s tip in place of the last tile when the row is full', () => {
-    expect(
-      enviKeywordsFor({ heat: 35, aqhi: 2 }, SUMMER, adviceFor(who('pregnant'), 'outdoors')).actions,
-    ).toEqual(['restInShade', 'drinkWater', 'restOften']);
+  it('no time-of-day advice when the air is a concern too', () => {
+    expect(keywords(35, 2, SUMMER).actions).toContain('avoidMidday');
+    const both = keywords(35, 5, SUMMER);
+    expect(both.sheetActions).not.toContain('avoidMidday');
+    expect(both.actions).toEqual(['drinkWater', 'restInShade', 'watchSymptoms']);
   });
 
-  it('puts a tip that says a general tile more precisely in that tile’s place', () => {
-    expect(
-      enviKeywordsFor({ heat: 35, aqhi: 2 }, SUMMER, adviceFor(who('older'), 'indoors')).actions,
-    ).toEqual(['keepRoomsCool', 'drinkBeforeThirsty', 'avoidMiddayOutings']);
-  });
-
-  it('puts the highest-priority tip on the card and the rest in the sheet', () => {
-    const result = enviKeywordsFor(
-      { heat: 45, aqhi: 2 },
-      SUMMER,
-      adviceFor({ identities: ['older', 'pregnant', 'asthma'], takesRegularMedicine: true }, 'indoors'),
-    );
-    expect(result.actions).toEqual(['airConOn', 'drinkWater', 'carryInhaler']);
-    // In the sheet the older adult's "Drink before thirsty" takes the place
-    // of "Drink water" rather than saying it twice.
+  it('going indoors wins over resting in the shade, in the shade tile’s place', () => {
+    const result = keywords(30, 9, WINTER, PEOPLE.adult, 'outdoors');
+    expect(result.actions).toEqual(['lessExertion', 'avoidBusyRoads', 'drinkWater']);
     expect(result.sheetActions).toEqual([
-      'airConOn',
-      'drinkBeforeThirsty',
-      'carryInhaler',
-      'restOften',
-      'keepMedicineCool',
+      'lessExertion',
+      'avoidBusyRoads',
+      'drinkWater',
+      'headIndoorsSooner',
     ]);
-  });
-
-  it('says a shared tip once', () => {
-    const result = enviKeywordsFor(
-      { heat: 45, aqhi: 2 },
-      SUMMER,
-      adviceFor(who('heartLung', 'otherChronic')),
-    );
-    expect(result.actions.filter(id => id === 'followCarePlan')).toHaveLength(1);
-    expect(result.sheetActions).toEqual(result.actions);
-  });
-
-  it('never says one thing twice in the sheet', () => {
-    const everyone = adviceFor({
-      identities: ['older', 'pregnant', 'asthma', 'heartLung', 'otherChronic'],
-      takesRegularMedicine: true,
-    });
-    CONTEXTS.forEach(context =>
-      [30, 35, 45, 55].forEach(heat => {
-        const { sheetActions } = enviKeywordsFor({ heat, aqhi: 7 }, SUMMER, { ...everyone, context });
-        expect(new Set(sheetActions).size).toBe(sheetActions.length);
-        expect(sheetActions.includes('drinkWater') && sheetActions.includes('drinkBeforeThirsty')).toBe(
-          false,
-        );
-      }),
-    );
-  });
-
-  it('shows each tip only from its own level', () => {
-    // Asthma: heat or AQHI at level 3.
-    const asthma = adviceFor(who('asthma'));
-    expect(enviKeywordsFor({ heat: 25, aqhi: 5 }, WINTER, asthma).actions).not.toContain('carryInhaler');
-    expect(enviKeywordsFor({ heat: 25, aqhi: 7 }, WINTER, asthma).actions).toContain('carryInhaler');
-    expect(enviKeywordsFor({ heat: 35, aqhi: 2 }, SUMMER, asthma).actions).toContain('carryInhaler');
-    // Other long-term condition: heat only.
-    const chronic = adviceFor(who('otherChronic'));
-    expect(enviKeywordsFor({ heat: 25, aqhi: 9 }, WINTER, chronic).actions).not.toContain('followCarePlan');
-    expect(enviKeywordsFor({ heat: 35, aqhi: 2 }, SUMMER, chronic).actions).toContain('followCarePlan');
-    // Pregnant: heat from level 2, even when air quality leads.
-    expect(
-      enviKeywordsFor({ heat: 30, aqhi: 7 }, WINTER, adviceFor(who('pregnant'))).actions,
-    ).toContain('restOften');
-  });
-
-  it('adds the medicine tile from heat level 3, and the doctor line from heat level 2', () => {
-    const medicine = adviceFor({ takesRegularMedicine: true });
-    const warm = enviKeywordsFor({ heat: 30, aqhi: 2 }, SUMMER, medicine);
-    expect(warm.actions).not.toContain('keepMedicineCool');
-    expect(warm.medicineNote).toBe(true);
-    expect(enviKeywordsFor({ heat: 35, aqhi: 2 }, SUMMER, medicine).actions).toContain(
-      'keepMedicineCool',
-    );
-    // Poor air alone is not about medicine in the heat.
-    expect(enviKeywordsFor({ heat: 25, aqhi: 9 }, WINTER, medicine).medicineNote).toBe(false);
-    expect(enviKeywordsFor({ heat: 30, aqhi: 2 }, SUMMER).medicineNote).toBe(false);
   });
 });
 
-describe('enviKeywordsFor — going indoors sooner', () => {
-  it('starts with "Go indoors soon" for someone more at risk who is outdoors from level 4', () => {
-    expect(
-      enviKeywordsFor({ heat: 45, aqhi: 2 }, SUMMER, adviceFor(who('pregnant'), 'outdoors')).actions,
-    ).toEqual(['goIndoorsSoon', 'drinkWater', 'restOften']);
-    // Regular medicine alone counts as more at risk.
-    expect(
-      enviKeywordsFor({ heat: 45, aqhi: 2 }, SUMMER, adviceFor({ takesRegularMedicine: true }, 'outdoors'))
-        .actions[0],
-    ).toBe(ENVI_ESCALATION.action);
+describe('enviKeywordsFor — who you are', () => {
+  it('asthma: "Carry inhaler" from advice level 3, in a free slot', () => {
+    // AQHI Moderate (2) is advice level 3 with asthma.
+    expect(keywords(25, 5, WINTER, PEOPLE.adultAsthma).actions).toEqual([
+      'lessExertion',
+      'avoidBusyRoads',
+      'carryInhaler',
+    ]);
+    expect(keywords(25, 5, WINTER, PEOPLE.adult).actions).not.toContain('carryInhaler');
   });
 
-  it('leaves general adults, other places and lower levels alone', () => {
-    expect(
-      enviKeywordsFor({ heat: 45, aqhi: 2 }, SUMMER, adviceFor({}, 'outdoors')).actions[0],
-    ).toBe('moveToShade');
-    expect(
-      enviKeywordsFor({ heat: 45, aqhi: 2 }, SUMMER, adviceFor(who('older'), 'indoors')).actions,
-    ).not.toContain('goIndoorsSoon');
-    expect(
-      enviKeywordsFor({ heat: 35, aqhi: 2 }, SUMMER, adviceFor(who('older'), 'outdoors')).actions,
-    ).not.toContain('goIndoorsSoon');
+  it('puts a tip that says a general tile more precisely in that tile’s place', () => {
+    expect(keywords(35, 2, SUMMER, PEOPLE.older, 'indoors').actions).toEqual([
+      'airConOn',
+      'drinkBeforeThirsty',
+      'avoidMiddayOutings',
+    ]);
   });
 
-  it('never softens "Go indoors now", and drops a weaker way of saying it', () => {
-    expect(
-      enviKeywordsFor({ heat: 55, aqhi: 2 }, SUMMER, adviceFor(who('older'), 'outdoors')).actions[0],
-    ).toBe('goIndoorsNow');
-    expect(
-      enviKeywordsFor({ heat: 25, aqhi: 9 }, WINTER, adviceFor(who('asthma'), 'outdoors')).actions,
-    ).toEqual(['goIndoorsSoon', 'avoidBusyRoads', 'carryInhaler']);
+  it('a child outdoors: one shade tile, said the child’s way', () => {
+    const result = keywords(35, 2, SUMMER, PEOPLE.child, 'outdoors');
+    expect(result.actions).toEqual(['shadeBreaksOften', 'drinkWater', 'slowDown']);
+    expect(result.sheetActions).not.toContain('moveToShade');
+    // Indoors the shade tip doesn't apply.
+    expect(keywords(35, 2, SUMMER, PEOPLE.child, 'indoors').actions).not.toContain('shadeBreaksOften');
+  });
+
+  it('puts the highest-priority tip on the card, the rest and any pushed-off tile in the sheet', () => {
+    const result = keywords(35, 2, SUMMER, PEOPLE.olderAsthma, 'outdoors');
+    expect(result.actions).toEqual(['moveToShade', 'drinkWater', 'carryInhaler']);
+    // In the sheet the older adult's "Drink before thirsty" takes the place
+    // of "Drink water" rather than saying it twice.
+    expect(result.sheetActions).toEqual(['moveToShade', 'drinkBeforeThirsty', 'carryInhaler', 'slowDown']);
+  });
+
+  it('shows each tip only from its own level and place', () => {
+    // Older adult: heat only.
+    expect(keywords(25, 9, WINTER, PEOPLE.older).sheetActions).not.toContain('drinkBeforeThirsty');
+    expect(keywords(30, 2, SUMMER, PEOPLE.older).sheetActions).toContain('drinkBeforeThirsty');
+    // Child: heat, outdoors only.
+    expect(keywords(30, 2, SUMMER, PEOPLE.child, 'outdoors').actions).toContain('shadeBreaksOften');
+    expect(keywords(30, 2, SUMMER, PEOPLE.child, 'transit').sheetActions).not.toContain('shadeBreaksOften');
+  });
+
+  it('a sensitive person outdoors from index 4 is always told to go indoors first', () => {
+    const goIn: readonly EnviActionId[] = [...ENVI_ESCALATION.alreadyCovered, ENVI_ESCALATION.action];
+    (['adultAsthma', 'child', 'older', 'olderAsthma'] as const).forEach(who =>
+      [
+        [45, 2],
+        [55, 2],
+        [25, 9],
+        [25, 11],
+        [45, 7],
+      ].forEach(([heat, aqhi]) =>
+        expect(goIn).toContain(keywords(heat, aqhi, SUMMER, PEOPLE[who], 'outdoors').actions[0]),
+      ),
+    );
+  });
+});
+
+describe('enviKeywordsFor — every situation', () => {
+  const HEAT = [null, 25, 30, 35, 45, 55];
+  const AQHI = [null, 2, 5, 7, 9, 11];
+
+  const sweep = (
+    check: (result: ReturnType<typeof enviKeywordsFor>, poorAir: boolean, context: LocationContext) => void,
+  ) =>
+    Object.values(PEOPLE).forEach(person =>
+      CONTEXTS.forEach(context =>
+        [SUMMER, WINTER].forEach(nowMs =>
+          HEAT.forEach(heat =>
+            AQHI.forEach(aqhi => {
+              const advice = adviceFor(person, context);
+              const levels = adviceLevelsFor({ heat, aqhi }, advice.person, nowMs);
+              check(enviKeywordsFor({ heat, aqhi }, nowMs, advice), (levels.aqhi ?? 0) >= 2, context);
+            }),
+          ),
+        ),
+      ),
+    );
+
+  it('never shows two tiles that contradict each other', () => {
+    sweep(({ actions, sheetActions }, poorAir) =>
+      [actions, sheetActions].forEach(set =>
+        ENVI_CONFLICTS.forEach(conflict => {
+          const hit = set.some(id => conflict.tiles.includes(id));
+          const against =
+            conflict.against === 'poorAir'
+              ? poorAir
+              : set.some(id => (conflict.against as readonly EnviActionId[]).includes(id));
+          expect(hit && against).toBe(false);
+        }),
+      ),
+    );
+  });
+
+  it('never says one thing twice, or one thing two ways', () => {
+    sweep(({ actions, sheetActions }) => {
+      expect(actions.length).toBeLessThanOrEqual(ENVI_KEYWORD_LIMITS.maxTiles);
+      expect(new Set(sheetActions).size).toBe(sheetActions.length);
+      // Tiles sharing an icon ask the same thing — never two on the card.
+      const icons = actions.map(id => ENVI_ACTION_ICONS[id]);
+      expect(new Set(icons).size).toBe(icons.length);
+      ENVI_PERSON_TIPS.forEach(tip =>
+        expect(sheetActions.includes(tip.action) && sheetActions.some(id => tip.refines?.includes(id))).toBe(
+          false,
+        ),
+      );
+    });
+  });
+
+  it('never tells someone outdoors or on the move to use air-con at home', () => {
+    sweep(({ actions, sheetActions }, _poorAir, context) => {
+      if (context !== 'outdoors' && context !== 'transit') return;
+      [...actions, ...sheetActions].forEach(id =>
+        expect(['airConOn', 'keepRoomsCool', 'airConWindowsClosed']).not.toContain(id),
+      );
+    });
+  });
+
+  it('puts every card tile in the sheet too', () => {
+    sweep(({ actions, sheetActions }) =>
+      actions.forEach(id => {
+        const sayItBetter = ENVI_PERSON_TIPS.find(tip => tip.refines?.includes(id))?.action;
+        expect(sheetActions.includes(id) || (sayItBetter && sheetActions.includes(sayItBetter))).toBe(true);
+      }),
+    );
   });
 });
 
@@ -323,6 +424,10 @@ describe('keyword tables', () => {
       ...ENVI_CALM_ACTIONS,
       ...ENVI_PERSON_TIPS.map(tip => tip.action),
       ENVI_ESCALATION.action,
+      // A tile that takes the place of two that contradict each other.
+      ...ENVI_CONFLICTS.flatMap(conflict =>
+        conflict.resolve === null || conflict.resolve === 'keepAgainst' ? [] : [conflict.resolve],
+      ),
     ]);
     expect([...used].sort()).toEqual(Object.keys(ENVI_ACTION_COPY).sort());
   });

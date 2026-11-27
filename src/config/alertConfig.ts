@@ -2,9 +2,8 @@
 import {
   AdviceGroup,
   AlertPerson,
-  DailyActivity,
+  AgeGroup,
   HazardKind,
-  IdentityGroup,
   PlaceAlertProfile,
 } from '../types/alerts';
 import {
@@ -19,98 +18,83 @@ const HOUR_MS = 60 * MINUTE_MS;
 // How often the engine re-checks while the app is open.
 export const ALERT_CHECK_INTERVAL_MS = 5 * MINUTE_MS;
 
-// Order the "Who are you?" options appear in — the most common answer
-// first. Child is not offered here: it describes someone else.
-export const SELF_IDENTITY_GROUPS: readonly IdentityGroup[] = [
-  'general',
-  'older',
-  'pregnant',
-  'asthma',
-  'heartLung',
-  'otherChronic',
-];
+// How the app tells children, adults and older adults apart from a birth
+// year (utils/personGroup.ts). Only the year is asked, so someone's exact
+// age is one of two numbers; each boundary takes the more careful one (a
+// possible 11-year-old is a child, a possible 65-year-old is older).
+// HKO's and EPD's advice names children and older adults without fixed
+// ages — these boundaries need a public-health review before release.
+export const AGE_GROUP_CONFIG = {
+  // Children: 0 to this age.
+  childMaxAge: 11,
+  // Older adults: this age and up.
+  olderMinAge: 65,
+  // Birth years accepted by the question: this many years back, to this year.
+  maxAgeYears: 120,
+};
 
-// "Who's usually here?" at a place — the same list plus Child, next to the
-// other group the old "Older adult, child or pregnant" choice covered.
-export const PLACE_IDENTITY_GROUPS: readonly IdentityGroup[] = [
-  'general',
-  'older',
-  'child',
-  'pregnant',
-  'asthma',
-  'heartLung',
-  'otherChronic',
-];
+// How much more care a person needs with each hazard than a general adult.
+// Children and older adults (EPD's and HKO's own groups) and anyone with
+// asthma are sensitive to both; an adult without asthma is general. The
+// more careful of the age group and asthma wins (sensitivityOf).
+export type Sensitivity = 'general' | 'sensitive';
 
-export const DAILY_ACTIVITIES: readonly DailyActivity[] = ['indoors', 'outdoors'];
+export const SENSITIVITY_CONFIG: {
+  ageGroups: Record<AgeGroup, Record<HazardKind, Sensitivity>>;
+  asthma: Record<HazardKind, Sensitivity>;
+} = {
+  ageGroups: {
+    child: { heat: 'sensitive', aqhi: 'sensitive' },
+    adult: { heat: 'general', aqhi: 'general' },
+    older: { heat: 'sensitive', aqhi: 'sensitive' },
+  },
+  asthma: { heat: 'sensitive', aqhi: 'sensitive' },
+};
 
-// Every answer an alert level can come from: identities, medicine and the
-// daily pattern. A profile alerts at the most careful (lowest) level any of
-// its answers asks for (see personAlertLevelFor), so ticking one more box
-// can only make alerts come earlier, never later.
+// The advice level is the hazard's level plus this (capped at 5): a
+// sensitive person at AQHI High gets the advice a general adult gets at
+// Very High. Only the advice moves — the Environmental Index number and
+// colour describe the environment and are the same for everyone. The step
+// matches the alert levels below (sensitive people are alerted one level
+// earlier), held by a test, so the advice and the alerts follow one rule.
+export const SENSITIVITY_LEVEL_OFFSET: Record<Sensitivity, number> = {
+  general: 0,
+  sensitive: 1,
+};
+
 type HazardLevels = { heat: HeatLevel; aqhi: AqhiLevel };
 
 // AQHI follows EPD's health advice: "High" is where children, older adults
-// and people with heart or lung disease are advised to cut outdoor
-// exertion; "Very High" is where the general public and outdoor workers are.
-// EPD's advice doesn't name pregnancy or other long-term conditions —
-// grouping them with "High" is the conservative choice, kept from the old
-// "sensitive" / "chronic" groups (HKO's hot-weather advice names both).
+// and people with heart or lung disease (asthma among them) are advised to
+// cut outdoor exertion; "Very High" is where the general public is.
 // Heat uses the app's NWS heat index levels (the Spatial Temperature API's
 // scale), NOT HKO warnings or the Labour Department's Hong Kong Heat Index
 // bands — those are a different scale from a different source. Extreme
 // Caution is where NWS warns of heat illness "with prolonged exposure and/or
-// physical activity", which is what sensitive groups and outdoor workers face.
+// physical activity", which is what sensitive groups face first.
 // These heat defaults are this app's proposal and still need a public-health
 // review before release.
-const GENERAL_LEVELS: HazardLevels = { heat: 'Danger', aqhi: 'Very High' };
-const SENSITIVE_LEVELS: HazardLevels = { heat: 'Extreme Caution', aqhi: 'High' };
-const CHRONIC_LEVELS: HazardLevels = { heat: 'Extreme Caution', aqhi: 'High' };
-
-export const IDENTITY_ALERT_LEVELS: Record<IdentityGroup, HazardLevels> = {
-  general: GENERAL_LEVELS,
-  older: SENSITIVE_LEVELS,
-  pregnant: SENSITIVE_LEVELS,
-  child: SENSITIVE_LEVELS,
-  asthma: CHRONIC_LEVELS,
-  heartLung: CHRONIC_LEVELS,
-  otherChronic: CHRONIC_LEVELS,
+export const PERSON_ALERT_LEVELS: Record<Sensitivity, HazardLevels> = {
+  general: { heat: 'Danger', aqhi: 'Very High' },
+  sensitive: { heat: 'Extreme Caution', aqhi: 'High' },
 };
 
-// Many everyday medicines (heart, blood pressure, mental health, allergy)
-// weaken the body's response to heat, so regular medicine moves the heat
-// level to the long-term-condition one. Air quality is unchanged: the
-// medicine itself doesn't make polluted air worse.
-export const MEDICINE_ALERT_LEVELS: Partial<HazardLevels> = { heat: CHRONIC_LEVELS.heat };
-
-// Often outdoors keeps the old "outdoor work or exercise" levels: earlier
-// heat alerts (exertion in the sun), the general public's AQHI level (EPD
-// groups outdoor workers with everyone else).
-export const DAILY_ACTIVITY_ALERT_LEVELS: Record<DailyActivity, Partial<HazardLevels>> = {
-  indoors: {},
-  outdoors: { heat: 'Extreme Caution', aqhi: 'Very High' },
+// The push advice sentence each age group gets (alertCopy's HEAT_ADVICE /
+// AQHI_ADVICE); an adult without asthma gets the everyday one.
+export const AGE_GROUP_ADVICE_GROUP: Record<AgeGroup, AdviceGroup> = {
+  child: 'child',
+  adult: 'general',
+  older: 'older',
 };
 
-// Which push advice sentence each answer asks for (alertCopy's
-// HEAT_ADVICE / AQHI_ADVICE). Anyone who needs more care gets the careful
-// sentence; medicine asks for it on heat only, like its level above.
-export const IDENTITY_ADVICE_GROUP: Record<IdentityGroup, AdviceGroup> = {
-  general: 'general',
-  older: 'sensitive',
-  pregnant: 'sensitive',
-  child: 'sensitive',
-  asthma: 'sensitive',
-  heartLung: 'sensitive',
-  otherChronic: 'sensitive',
-};
-export const MEDICINE_ADVICE_GROUP: Partial<Record<HazardKind, AdviceGroup>> = { heat: 'sensitive' };
-export const DAILY_ACTIVITY_ADVICE_GROUP: Record<DailyActivity, AdviceGroup> = {
-  indoors: 'general',
-  outdoors: 'outdoor',
-};
-// For one person, the first of these any answer asks for wins: a pregnant
-// delivery rider gets the careful advice, not the outdoor-work one.
-export const ADVICE_GROUP_PRECEDENCE: readonly AdviceGroup[] = ['sensitive', 'outdoor', 'general'];
+// For one person, asthma's push advice beats the age group's: it is the
+// most specific ("keep your reliever inhaler with you").
+export const ADVICE_GROUP_PRECEDENCE: readonly AdviceGroup[] = ['asthma', 'older', 'child', 'general'];
+
+// One message covering places whose people differ (Mum's home and a
+// school) needs one careful sentence that fits them all: the older adults'
+// "stay somewhere cool" advice names no condition and suits a child too.
+export const MIXED_ADVICE_GROUP: AdviceGroup = 'older';
 
 // Levels offered under Advanced. Levels below these are too mild to warrant
 // a push (the old engine also never alerted below Extreme Caution).
@@ -198,13 +182,12 @@ export const CURRENT_LOCATION_PLACE_ID = 'current';
 
 export const HAZARD_KINDS: readonly HazardKind[] = ['heat', 'aqhi'];
 
-// What applies when a question is skipped: a general adult, no regular
-// medicine, mostly indoors — the least careful answers, so a skipped
-// question never makes alerts come earlier than someone asked for.
+// What applies when a question is skipped: no birth year (an adult) and no
+// asthma — the least careful answers, so a skipped question never makes
+// alerts come earlier than someone asked for.
 export const DEFAULT_ALERT_PERSON: AlertPerson = {
-  identities: ['general'],
-  takesRegularMedicine: false,
-  dailyActivity: 'indoors',
+  birthYear: null,
+  hasAsthma: false,
 };
 
 export const DEFAULT_PLACE_ALERT_PROFILE: PlaceAlertProfile = {

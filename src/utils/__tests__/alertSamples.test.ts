@@ -1,5 +1,10 @@
-import { ALERT_MESSAGE_CONFIG, DEFAULT_PLACE_ALERT_PROFILE } from '../../config/alertConfig';
-import { AlertPlace } from '../alertMessages';
+import {
+  ADVICE_GROUP_PRECEDENCE,
+  ALERT_MESSAGE_CONFIG,
+  DEFAULT_PLACE_ALERT_PROFILE,
+  HAZARD_KINDS,
+} from '../../config/alertConfig';
+import { AlertPlace, adviceFor } from '../alertMessages';
 import { buildSampleGallery } from '../alertSamples';
 
 // Wed 4 Nov 2026, 3 pm HKT — fixed so the snapshot never drifts.
@@ -8,7 +13,7 @@ const NOW = Date.UTC(2026, 10, 4, 7);
 const mum: AlertPlace = {
   id: 'mum',
   label: "Mum's home",
-  profile: { ...DEFAULT_PLACE_ALERT_PROFILE, identities: ['older'], caringFor: 'family' },
+  profile: { ...DEFAULT_PLACE_ALERT_PROFILE, birthYear: 1950, caringFor: 'family' },
 };
 const you: AlertPlace = { id: 'current', label: 'Your location', profile: DEFAULT_PLACE_ALERT_PROFILE };
 
@@ -33,5 +38,32 @@ describe('buildSampleGallery', () => {
   // message's wording — review copy changes there in the diff.
   it('matches the reviewed wording', () => {
     expect(gallery.map(({ message }) => `${message.title}\n${message.body}`)).toMatchSnapshot();
+  });
+});
+
+// Every advice sentence a push can end with: each hazard × kind of person
+// (general, child, older adult, asthma) × voice (yourself / a carer). The
+// snapshot is the catalogue to review them in.
+describe('push advice', () => {
+  const lines = HAZARD_KINDS.flatMap(hazard =>
+    ADVICE_GROUP_PRECEDENCE.flatMap(group =>
+      (['self', 'family'] as const).map(
+        caringFor =>
+          `${hazard} · ${group} · ${caringFor}: ${adviceFor(
+            [hazard],
+            { groups: { heat: group, aqhi: group }, caringFor },
+            false,
+          )}`,
+      ),
+    ),
+  );
+
+  it('has a sentence for every hazard, kind of person and voice', () => {
+    expect(lines).toHaveLength(HAZARD_KINDS.length * ADVICE_GROUP_PRECEDENCE.length * 2);
+    lines.forEach(line => expect(line.split(': ')[1].length).toBeGreaterThan(0));
+  });
+
+  it('matches the reviewed wording', () => {
+    expect(lines).toMatchSnapshot();
   });
 });

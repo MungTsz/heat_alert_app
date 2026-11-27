@@ -7,17 +7,23 @@ import { ADVANCED_LEVEL_CHOICES, HAZARD_KINDS } from '../../config/alertConfig';
 import { HAZARD_COPY, PROFILE_EDITOR_COPY } from '../../config/alertCopy';
 import { ALERT_UI } from '../../config/alertUiConfig';
 import { formatLevelWithRange } from '../../utils/hazardLevels';
-import { alertLevelFor, hasLevelOverride, withAlertLevel } from '../../utils/alertProfile';
+import {
+  alertLevelFor,
+  hasLevelOverride,
+  withAlertLevel,
+  withPerson,
+} from '../../utils/alertProfile';
 import SettingsToggleRow from '../SettingsToggleRow';
 import AlertPersonQuestions from './AlertPersonQuestions';
 import PlaceAudienceSection from './PlaceAudienceSection';
+import KeptLevelsNote from './KeptLevelsNote';
 
 type Props = {
   profile: PlaceAlertProfile;
   onChange: (profile: PlaceAlertProfile) => void;
   // Set when editing a saved place (who it's for, and the owner's About
   // you answers a place for yourself uses). Absent for About you itself,
-  // which is always for yourself and simply asks the three questions.
+  // which is always for yourself and simply asks the two questions.
   forPlace?: { aboutYou: AlertPerson };
 };
 
@@ -42,9 +48,13 @@ const AlertProfileEditor = ({ profile, onChange, forPlace }: Props) => {
         <AlertPersonQuestions
           voice="self"
           person={profile}
-          onChange={person => onChange({ ...profile, ...person })}
+          onChange={person => onChange(withPerson(profile, person))}
         />
       )}
+
+      {/* Converted answers being checked: keep any earlier, more careful
+          levels, or go back to the suggested ones. */}
+      <KeptLevelsNote profile={profile} onChange={onChange} />
 
       <Text style={[styles.subheading, styles.block]}>{PROFILE_EDITOR_COPY.hazardsTitle}</Text>
       {HAZARD_KINDS.map(hazard => (

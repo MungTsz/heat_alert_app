@@ -1,8 +1,8 @@
 import { ENVI_SAMPLES, describeEnviSample } from '../enviSamples';
 import { getEnviLevel } from '../enviUtils';
-import { enviKeywordsFor } from '../enviKeywords';
-import { SELF_IDENTITY_GROUPS } from '../../config/alertConfig';
-import { ENVI_ESCALATION } from '../../config/enviKeywords';
+import { adviceCaseOf, adviceLevelsFor, enviKeywordsFor } from '../enviKeywords';
+import { ageGroupFor } from '../personGroup';
+import { ENVI_CONFLICTS } from '../../config/enviKeywords';
 
 describe('ENVI_SAMPLES', () => {
   it('covers every level, the missing-data states and the special cases', () => {
@@ -13,23 +13,43 @@ describe('ENVI_SAMPLES', () => {
     expect(new Set(ENVI_SAMPLES.map(s => s.key)).size).toBe(ENVI_SAMPLES.length);
   });
 
-  it('covers every place, every owner identity, medicine and going indoors sooner', () => {
+  it('covers every place and where it came from', () => {
     (['indoors', 'outdoors', 'transit', 'unknown'] as const).forEach(context =>
       expect(ENVI_SAMPLES.some(s => s.advice.context === context)).toBe(true),
     );
-    (['tracking', 'override', 'dailyActivity', 'none'] as const).forEach(source =>
+    (['tracking', 'override', 'none'] as const).forEach(source =>
       expect(ENVI_SAMPLES.some(s => s.advice.source === source)).toBe(true),
     );
     expect(ENVI_SAMPLES.some(s => !s.trackingOn)).toBe(true);
-    const identities = new Set(ENVI_SAMPLES.flatMap(s => s.advice.person.identities));
-    SELF_IDENTITY_GROUPS.forEach(identity => expect(identities.has(identity)).toBe(true));
-    expect(ENVI_SAMPLES.some(s => s.advice.person.identities.length > 1)).toBe(true);
-    expect(ENVI_SAMPLES.some(s => s.advice.person.takesRegularMedicine)).toBe(true);
-    expect(
-      ENVI_SAMPLES.some(s =>
-        enviKeywordsFor(s.current, s.nowMs, s.advice).actions.includes(ENVI_ESCALATION.action),
+  });
+
+  it('covers all six kinds of people, and an age group assumed from an earlier answer', () => {
+    const kinds = new Set(
+      ENVI_SAMPLES.filter(s => !s.advice.person.assumedAgeGroup).map(
+        s => `${ageGroupFor(s.advice.person, s.nowMs)}${s.advice.person.hasAsthma ? '+asthma' : ''}`,
       ),
-    ).toBe(true);
+    );
+    ['adult', 'adult+asthma', 'child', 'child+asthma', 'older', 'older+asthma'].forEach(kind =>
+      expect(kinds.has(kind)).toBe(true),
+    );
+    expect(ENVI_SAMPLES.some(s => s.advice.person.assumedAgeGroup !== undefined)).toBe(true);
+  });
+
+  it('covers every way the hazards combine, and every contradiction resolved', () => {
+    const cases = new Set(
+      ENVI_SAMPLES.map(s => adviceCaseOf(adviceLevelsFor(s.current, s.advice.person, s.nowMs))),
+    );
+    (['calm', 'single', 'both', 'dual'] as const).forEach(c => expect(cases.has(c)).toBe(true));
+    // Each conflict rule shows in at least one sample: its resolving tile on
+    // the card, or (when nothing takes its place) a "both" sample without it.
+    const cards = ENVI_SAMPLES.map(s => enviKeywordsFor(s.current, s.nowMs, s.advice).sheetActions);
+    ENVI_CONFLICTS.filter(c => c.resolve !== null && c.resolve !== 'keepAgainst').forEach(c =>
+      expect(cards.some(sheet => sheet.includes(c.resolve as never))).toBe(true),
+    );
+  });
+
+  it('covers the owner at Mum’s home (a saved place: indoors, advice still the owner’s)', () => {
+    expect(ENVI_SAMPLES.some(s => s.key === 'at-mums-home' && s.advice.context === 'indoors')).toBe(true);
   });
 
   // The snapshot file next to this test is the readable catalogue of what

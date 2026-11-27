@@ -24,7 +24,8 @@ describe('normalizeNotificationSettings', () => {
     expect(settings).not.toHaveProperty('alertLevels');
     expect(settings).not.toHaveProperty('aqhiAlertLevels');
     expect(settings.notifyCurrentLocation).toBe(false);
-    expect(settings.currentLocationProfile.identities).toEqual(['general']);
+    expect(settings.currentLocationProfile.birthYear).toBeNull();
+    expect(settings.currentLocationProfile.hasAsthma).toBe(false);
   });
 
   it('asks "About you" once — until it is answered, and never again after', () => {
@@ -37,33 +38,31 @@ describe('normalizeNotificationSettings', () => {
   it('always treats your own location as for yourself', () => {
     const settings = normalizeNotificationSettings({
       currentLocationProfile: {
-        identities: ['asthma'],
-        takesRegularMedicine: true,
-        dailyActivity: 'outdoors',
+        birthYear: 1958,
+        hasAsthma: true,
         caringFor: 'family',
         hazards: { heat: false },
       },
     });
     expect(settings.currentLocationProfile).toEqual({
-      identities: ['asthma'],
-      takesRegularMedicine: true,
-      dailyActivity: 'outdoors',
+      birthYear: 1958,
+      hasAsthma: true,
       caringFor: 'self',
       hazards: { heat: false, aqhi: true },
     });
   });
 
-  it('converts an old one-choice About you answer and asks to check a guessed one', () => {
+  it('converts an earlier About you answer, keeps its levels and asks to check it', () => {
     const settings = normalizeNotificationSettings({
       aboutYouConfirmed: true,
       currentLocationProfile: { audience: 'chronic', caringFor: 'self', hazards: {} },
     });
     expect(settings.currentLocationProfile).toEqual({
-      identities: ['heartLung'],
-      takesRegularMedicine: false,
-      dailyActivity: 'indoors',
+      birthYear: null,
+      hasAsthma: false,
       caringFor: 'self',
       hazards: { heat: true, aqhi: true },
+      levelOverride: { heat: 'Extreme Caution', aqhi: 'High' },
       needsReview: true,
     });
     // Still answered — the check is a separate, one-off prompt.

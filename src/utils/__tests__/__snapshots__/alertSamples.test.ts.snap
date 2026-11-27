@@ -24,3 +24,24 @@ Your location: expected Extreme Caution to Danger (up to 41°C) from about 12 pm
 Stay indoors where you can and cut down outdoor exertion.",
 ]
 `;
+
+exports[`push advice matches the reviewed wording 1`] = `
+[
+  "heat · asthma · self: Stay somewhere cool, drink water, and keep your reliever inhaler with you.",
+  "heat · asthma · family: Call to remind them to stay somewhere cool and keep their reliever inhaler with them.",
+  "heat · older · self: Stay somewhere cool or air-conditioned, drink water, and avoid going out in the hottest hours.",
+  "heat · older · family: Call to remind them to stay somewhere cool, drink water and avoid the hottest hours.",
+  "heat · child · self: Drink water often, play in the shade or indoors, and tell an adult if you feel hot or unwell.",
+  "heat · child · family: Call to make sure the children drink water often and play in the shade or indoors.",
+  "heat · general · self: Drink water, keep outdoor activity to early morning or evening, and watch for dizziness, headache or nausea.",
+  "heat · general · family: Call to remind them to drink water and stay somewhere cool.",
+  "aqhi · asthma · self: Cut down outdoor exertion, keep your reliever inhaler with you, and follow your asthma plan if symptoms start.",
+  "aqhi · asthma · family: Call to remind them to cut down outdoor exertion and keep their reliever inhaler with them.",
+  "aqhi · older · self: Stay indoors where you can and cut down outdoor exertion.",
+  "aqhi · older · family: Call to remind them to stay indoors and cut down outdoor exertion.",
+  "aqhi · child · self: Play indoors today, and keep away from busy roads.",
+  "aqhi · child · family: Call to make sure the children play indoors and keep away from busy roads.",
+  "aqhi · general · self: Cut down outdoor time and hard exercise, especially near busy roads.",
+  "aqhi · general · family: Call to remind them to cut down outdoor time, especially near busy roads.",
+]
+`;

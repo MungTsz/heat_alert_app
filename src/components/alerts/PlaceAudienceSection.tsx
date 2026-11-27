@@ -5,8 +5,8 @@ import { AlertPerson, CaringFor, PlaceAlertProfile } from '../../types/alerts';
 import { CARING_FOR_COPY, PROFILE_EDITOR_COPY } from '../../config/alertCopy';
 import { ALERT_UI } from '../../config/alertUiConfig';
 import {
-  summarizeDailyLife,
-  summarizeIdentities,
+  summarizeBirthYear,
+  summarizePerson,
   withCaringFor,
   withPlacePerson,
 } from '../../utils/alertProfile';
@@ -70,8 +70,8 @@ const PlaceAudienceSection = ({ profile, onChange, aboutYou }: Props) => {
       {profile.caringFor === 'self' && !ownQuestions && (
         <View style={styles.ownCard}>
           <View style={styles.ownText}>
-            <Text style={styles.ownLabel}>{summarizeIdentities(aboutYou.identities)}</Text>
-            <Text style={styles.ownDetail}>{summarizeDailyLife(aboutYou)}</Text>
+            <Text style={styles.ownLabel}>{summarizePerson(aboutYou)}</Text>
+            <Text style={styles.ownDetail}>{summarizeBirthYear(aboutYou)}</Text>
             <Text style={styles.ownHint}>{PROFILE_EDITOR_COPY.ownAudienceHint}</Text>
           </View>
           <TouchableOpacity

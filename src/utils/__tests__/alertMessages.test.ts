@@ -1,5 +1,9 @@
 import { AlertEvent, PlaceAlertProfile } from '../../types/alerts';
-import { ALERT_MESSAGE_CONFIG, DEFAULT_PLACE_ALERT_PROFILE } from '../../config/alertConfig';
+import {
+  ALERT_MESSAGE_CONFIG,
+  DEFAULT_PLACE_ALERT_PROFILE,
+  MIXED_ADVICE_GROUP,
+} from '../../config/alertConfig';
 import {
   AlertPlace,
   adviceProfileFor,
@@ -23,9 +27,9 @@ const place = (id: string, label: string, profile: Partial<PlaceAlertProfile> = 
 });
 
 const PLACES: Record<string, AlertPlace> = {
-  mum: place('mum', "Mum's home", { identities: ['older'], caringFor: 'family' }),
+  mum: place('mum', "Mum's home", { birthYear: 1950, caringFor: 'family' }),
   office: place('office', 'Office'),
-  school: place('school', 'School', { identities: ['child'] }),
+  school: place('school', 'School', { birthYear: 2018 }),
 };
 
 const event = (over: Partial<AlertEvent> & Pick<AlertEvent, 'placeId' | 'hazard'>): AlertEvent => ({
@@ -251,29 +255,29 @@ describe('adviceProfileFor', () => {
     expect(adviceProfileFor([PLACES.mum.profile, PLACES.office.profile]).caringFor).toBe('self');
   });
 
-  it('gives the more careful advice when places differ', () => {
-    expect(adviceProfileFor([PLACES.office.profile, PLACES.school.profile]).groups).toEqual({
-      heat: 'sensitive',
-      aqhi: 'sensitive',
+  it('gives each kind of person their own advice', () => {
+    expect(adviceProfileFor([PLACES.office.profile]).groups).toEqual({ heat: 'general', aqhi: 'general' });
+    expect(adviceProfileFor([PLACES.school.profile, PLACES.school.profile]).groups).toEqual({
+      heat: 'child',
+      aqhi: 'child',
     });
-    const outdoor = { ...DEFAULT_PLACE_ALERT_PROFILE, dailyActivity: 'outdoors' as const };
-    // Outdoor-work advice never stands in for an office.
-    expect(adviceProfileFor([PLACES.office.profile, outdoor]).groups.heat).toBe('general');
-    expect(adviceProfileFor([outdoor, outdoor]).groups.heat).toBe('outdoor');
+    expect(adviceProfileFor([PLACES.mum.profile]).groups).toEqual({ heat: 'older', aqhi: 'older' });
   });
 
-  it('picks the careful advice over outdoor work for one person who needs both', () => {
-    const rider: PlaceAlertProfile = {
-      ...DEFAULT_PLACE_ALERT_PROFILE,
-      identities: ['pregnant'],
-      dailyActivity: 'outdoors',
-    };
-    expect(adviceProfileFor([rider]).groups).toEqual({ heat: 'sensitive', aqhi: 'sensitive' });
+  it('when places differ, the careful advice that suits everyone', () => {
+    // A child's advice never goes to an office, nor an inhaler reminder to
+    // a place without asthma.
+    const asthma: PlaceAlertProfile = { ...DEFAULT_PLACE_ALERT_PROFILE, hasAsthma: true };
+    expect(adviceProfileFor([PLACES.office.profile, PLACES.school.profile]).groups).toEqual({
+      heat: MIXED_ADVICE_GROUP,
+      aqhi: MIXED_ADVICE_GROUP,
+    });
+    expect(adviceProfileFor([PLACES.mum.profile, asthma]).groups.aqhi).toBe(MIXED_ADVICE_GROUP);
   });
 
-  it('gives regular medicine the careful heat advice only', () => {
-    const medicine = { ...DEFAULT_PLACE_ALERT_PROFILE, takesRegularMedicine: true };
-    expect(adviceProfileFor([medicine]).groups).toEqual({ heat: 'sensitive', aqhi: 'general' });
+  it('asthma’s advice beats the age group for one person', () => {
+    const mumWithAsthma: PlaceAlertProfile = { ...PLACES.mum.profile, hasAsthma: true };
+    expect(adviceProfileFor([mumWithAsthma]).groups).toEqual({ heat: 'asthma', aqhi: 'asthma' });
   });
 });
 
@@ -411,13 +415,22 @@ describe('message wording rules', () => {
     expect(msg.body).toContain('Everyone should avoid outdoor activity');
   });
 
-  it('gives older adults the stay-cool heat advice', () => {
+  it('gives children their own heat advice', () => {
     const [msg] = composeMessages(
       [event({ placeId: 'school', hazard: 'heat', latestValue: 35, pending: { kind: 'breaking', rank: 2, urgent: false, queuedAtMs: NOW } })],
       PLACES,
       NOW,
     );
-    expect(msg.body).toContain('Stay somewhere cool or air-conditioned');
+    expect(msg.body).toContain('play in the shade or indoors');
+  });
+
+  it('gives older adults the stay-cool heat advice, in a carer’s voice', () => {
+    const [msg] = composeMessages(
+      [event({ placeId: 'mum', hazard: 'heat', latestValue: 35, pending: { kind: 'breaking', rank: 2, urgent: false, queuedAtMs: NOW } })],
+      PLACES,
+      NOW,
+    );
+    expect(msg.body).toContain('Call to remind them to stay somewhere cool');
   });
 });
 

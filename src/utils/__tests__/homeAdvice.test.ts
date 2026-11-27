@@ -9,7 +9,7 @@ import {
 import { PlaceAlertProfile } from '../../types/alerts';
 
 const general = DEFAULT_PLACE_ALERT_PROFILE;
-const sensitive: PlaceAlertProfile = { ...general, identities: ['older'] };
+const older: PlaceAlertProfile = { ...general, birthYear: 1950 };
 const family: PlaceAlertProfile = { ...general, caringFor: 'family' };
 
 // The personalised sentence that leads the Environmental Index detail sheet
@@ -17,8 +17,8 @@ const family: PlaceAlertProfile = { ...general, caringFor: 'family' };
 describe('homeAdviceFor', () => {
   it('uses the alert’s own advice, voiced for About you, while an alert is live', () => {
     expect(
-      homeAdviceFor({ liveAlerts: [{ hazard: 'heat', urgent: false }], aboutYou: sensitive }),
-    ).toBe(HEAT_ADVICE.sensitive.self);
+      homeAdviceFor({ liveAlerts: [{ hazard: 'heat', urgent: false }], aboutYou: older }),
+    ).toBe(HEAT_ADVICE.older.self);
     expect(
       homeAdviceFor({ liveAlerts: [{ hazard: 'aqhi', urgent: false }], aboutYou: general }),
     ).toBe(AQHI_ADVICE.general.self);

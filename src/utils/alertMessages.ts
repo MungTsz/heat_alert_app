@@ -16,6 +16,7 @@ import {
   ALERT_MESSAGE_CONFIG,
   ALERT_MESSAGE_PRIORITY,
   HAZARD_KINDS,
+  MIXED_ADVICE_GROUP,
   SAMPLE_PREVIEW_HK_HOUR,
   SAMPLE_PREVIEW_HOURS,
 } from '../config/alertConfig';
@@ -181,12 +182,13 @@ export type AdviceSource = AlertPerson & { caringFor: CaringFor };
 export type AdviceProfile = { groups: Record<HazardKind, AdviceGroup>; caringFor: CaringFor };
 
 // Several places' advice groups for one hazard, merged: the shared one if
-// they agree, otherwise the careful one if anyone needs it, otherwise the
-// everyday one — outdoor-work advice never stands in for an office.
+// they agree; otherwise, if anyone needs more care, the careful sentence
+// that suits every kind of person (MIXED_ADVICE_GROUP) — an inhaler
+// reminder never goes to a place without asthma, nor a child's to Mum.
 const mergeAdviceGroups = (groups: readonly AdviceGroup[]): AdviceGroup => {
   const distinct = new Set(groups);
   if (distinct.size === 1) return groups[0];
-  return distinct.has('sensitive') ? 'sensitive' : 'general';
+  return [...distinct].some(group => group !== 'general') ? MIXED_ADVICE_GROUP : 'general';
 };
 
 // Whose advice a merged message gives. One message may cover Mum's home

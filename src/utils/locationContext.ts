@@ -1,6 +1,5 @@
 // src/utils/locationContext.ts
 import { LOCATION_CONTEXT_CONFIG } from '../config/exposureTrackingConfig';
-import { DailyActivity } from '../types/alerts';
 import {
   KnownLocationContext,
   LocationContext,
@@ -170,7 +169,6 @@ export type LocationContextInput = {
   trackingOn: boolean;
   fixes: readonly LocationFix[];
   places: readonly ContextPlace[];
-  dailyActivity: DailyActivity;
   override: LocationContextOverride | null;
   position: Coordinates | null;
   nowMs: number;
@@ -178,8 +176,8 @@ export type LocationContextInput = {
 
 // The context the advice uses, in order:
 // 1. the user's correction for this stay;
-// 2. tracking off: "Often outdoors" in About you means outdoors, anyone
-//    else unknown — the app never asks;
+// 2. tracking off: unknown — the app never guesses where someone is from a
+//    habit, and never asks;
 // 3. otherwise the judgement from tracked positions.
 export const resolveLocationContext = (
   input: LocationContextInput,
@@ -189,9 +187,7 @@ export const resolveLocationContext = (
     return { context: input.override.context, source: 'override' };
   }
   if (!input.trackingOn) {
-    return input.dailyActivity === 'outdoors'
-      ? { context: 'outdoors', source: 'dailyActivity' }
-      : { context: 'unknown', source: 'none' };
+    return { context: 'unknown', source: 'none' };
   }
   const context = judgeLocationContext(input.fixes, input.places, input.nowMs, config);
   return { context, source: context === 'unknown' ? 'none' : 'tracking' };

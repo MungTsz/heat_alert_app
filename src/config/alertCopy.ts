@@ -2,9 +2,8 @@
 import {
   AdviceGroup,
   CaringFor,
-  DailyActivity,
+  AgeGroup,
   HazardKind,
-  IdentityGroup,
 } from '../types/alerts';
 import { AllClearMode, NoEventDays } from '../types/settings';
 import { EnviActionId, KnownLocationContext, LocationContextSource } from '../types/envi';
@@ -16,55 +15,49 @@ import { MapLayer } from '../types/mapSettings';
 // AQHI/HKHI in titles), lead with the action, say "expected" for forecasts,
 // no exclamation marks or scare words, describe people objectively.
 
-// `label` is also what summaries show ("Older adult (65+), Asthma"), so it
-// stands on its own; `hint` is the smaller line under it in the picker;
-// `short` is the one-line version for the Environmental Index card's "For
-// you" line and the recommendations sheet's "Based on" (label when absent).
-export const IDENTITY_COPY: Record<IdentityGroup, { label: string; hint?: string; short?: string }> = {
-  general: { label: 'General adult' },
-  older: { label: 'Older adult (65+)', short: 'Older adult' },
-  pregnant: { label: 'Pregnant' },
-  asthma: { label: 'Asthma' },
-  heartLung: { label: 'Heart or other lung condition', short: 'Heart or lung condition' },
-  otherChronic: {
-    label: 'Other long-term condition',
-    hint: 'e.g. kidney disease, diabetes',
-    short: 'Long-term condition',
-  },
+// The age groups the app works out from a birth year. `label` stands on
+// its own in summaries ("Older adult · Asthma") and the card's "For you"
+// line.
+export const AGE_GROUP_COPY: Record<AgeGroup, { label: string }> = {
   child: { label: 'Child' },
+  adult: { label: 'Adult' },
+  older: { label: 'Older adult' },
 };
 
-export const DAILY_ACTIVITY_COPY: Record<DailyActivity, { label: string; hint?: string }> = {
-  indoors: { label: 'Mostly indoors' },
-  outdoors: { label: 'Often outdoors', hint: 'e.g. outdoor work, deliveries' },
-};
-
-// The three questions, asked of the phone's owner (About you) or about the
-// people at a place. The medicine question never asks for a name: the app
-// doesn't judge medicines.
+// The two questions, asked of the phone's owner (About you) or about the
+// person at a place. Only facts are asked — the app works out the group.
 export const PERSON_QUESTION_COPY = {
   self: {
-    identities: 'Who are you?',
-    identitiesHint: 'Select all that apply.',
-    medicine: 'Do you take regular medicine?',
-    medicineHint: 'For example for your heart, blood pressure, mental health or allergies.',
-    activity: 'Where do you spend most of your day?',
+    birthYear: 'What year were you born?',
+    birthYearHint: 'Used only to tell children, adults and older adults apart. Leave it blank to skip.',
+    asthma: 'Do you have asthma?',
   },
   place: {
-    identities: "Who's usually here?",
-    identitiesHint: 'If several people are here, select all that apply.',
-    medicine: 'Does anyone here take regular medicine?',
-    medicineHint: 'For example for the heart, blood pressure, mental health or allergies.',
-    activity: 'Where do they spend most of their day?',
+    birthYear: 'What year was the person here born?',
+    birthYearHint:
+      'If several people are here, give the one who needs the most care, such as a young child or an older adult. Leave it blank to skip.',
+    asthma: 'Does anyone here have asthma?',
   },
+  birthYearPlaceholder: 'e.g. 1960',
+  // Under the field once a year is typed: the group it gives.
+  ageGroupResult: (group: string) => `Advice for: ${group}`,
+  invalidBirthYear: (oldest: number, newest: number) =>
+    `Enter a year from ${oldest} to ${newest}.`,
+  // Converted from an earlier answer, until a year is given or confirmed.
+  assumedAgeGroup: (group: string) =>
+    `From your earlier answer we're treating this as: ${group}. Add a birth year to keep it right.`,
+  // Under the asthma question: other conditions are no longer asked, but
+  // earlier alerts are still one setting away.
+  otherConditionHint: 'Have another condition? You can set earlier alerts under Advanced.',
   yes: 'Yes',
   no: 'No',
 };
 
 export const PERSON_SUMMARY_COPY = {
-  identitySeparator: ', ',
   partSeparator: ' · ',
-  medicine: 'Regular medicine',
+  asthma: 'Asthma',
+  born: (year: number) => `Born ${year}`,
+  noBirthYear: 'Birth year not given',
 };
 
 export const CARING_FOR_COPY: Record<CaringFor, string> = {
@@ -164,24 +157,37 @@ export const ABOUT_YOU_COPY = {
   sheetTitle: 'About you',
 };
 
-// The three questions asked on first launch. Who the phone's owner is
+// The two questions asked on first launch. Who the phone's owner is
 // rarely changes, so they are asked once up front instead of sitting open in
-// the Alerts tab. Every question has an answer filled in already, so each
-// can be skipped by leaving it as it is.
+// the Alerts tab. Each can be skipped: a blank birth year and "No" are the
+// least careful answers.
 export const ONBOARDING_COPY = {
   eyebrow: 'WELCOME',
   title: 'Alerts that fit you',
   intro:
-    'Heat and air quality affect people differently. Answer three quick questions and we’ll alert you at the right level. Skip any you’d rather not answer.',
+    'Heat and air quality affect people differently. Answer two quick questions and we’ll alert you at the right level. Skip any you’d rather not answer.',
   laterHint: 'You can change this any time in Alerts.',
   continue: 'Continue',
-  // Shown once instead, to people whose earlier one-choice answer had to
-  // be converted with a guess (see profileMigration).
+  // Shown once instead, to people whose earlier answers had to be
+  // converted (see profileMigration).
   reviewEyebrow: 'UPDATED',
   reviewTitle: 'Please check your details',
   reviewIntro:
-    'We now ask a little more, so alerts can fit you better. We’ve filled this in from your earlier answer — change anything that isn’t right.',
+    'We now ask just your birth year and whether you have asthma. We’ve filled this in from your earlier answers — change anything that isn’t right.',
   reviewContinue: 'Confirm',
+};
+
+// Shown while confirming converted answers whose earlier alert levels were
+// more careful than the new answers give: kept under Advanced, and the
+// person picks whether to keep them.
+export const KEPT_LEVELS_COPY = {
+  // e.g. "Your earlier answers set alerts from heat index Extreme Caution."
+  note: (levels: string) =>
+    `Your earlier answers set alerts from ${levels}. We’ve kept this under Advanced so your alerts don’t come any later.`,
+  levelsSeparator: ' and ',
+  level: (hazardName: string, level: string) => `${hazardName.toLowerCase()} ${level}`,
+  keep: 'Keep earlier alerts',
+  reset: 'Use suggested',
 };
 
 // The one-line summary of a profile's levels, e.g. "Heat index Danger ·
@@ -195,10 +201,10 @@ export const LEVEL_SUMMARY_COPY = {
 
 export const PLACE_ALERT_SUMMARY_COPY = {
   off: 'Alerts off',
-  // e.g. "Older adult (65+), Asthma · For family or others"
-  summary: (identities: string, caringFor: string) => `${identities} · ${caringFor}`,
-  // A place whose old one-choice answer was converted with a guess, until
-  // its alert sheet is saved.
+  // e.g. "Older adult · Asthma · For family or others"
+  summary: (person: string, caringFor: string) => `${person} · ${caringFor}`,
+  // A place whose earlier answers were converted (see profileMigration),
+  // until its alert sheet is saved.
   needsReview: 'Please check who is here',
 };
 
@@ -212,18 +218,25 @@ const AQHI_GENERAL_ADVICE: Voiced = {
   self: 'Cut down outdoor time and hard exercise, especially near busy roads.',
   family: 'Call to remind them to cut down outdoor time, especially near busy roads.',
 };
-const AQHI_SENSITIVE_ADVICE: Voiced = {
-  self: 'Stay indoors where you can and cut down outdoor exertion.',
-  family: 'Call to remind them to stay indoors and cut down outdoor exertion.',
-};
-
-// Keyed by AdviceGroup (adviceGroupFor picks it from the answers).
+// Keyed by AdviceGroup (adviceGroupFor picks it from the answers). EPD
+// advises children, older adults and people with heart or lung disease
+// (asthma among them) to cut outdoor exertion from "High". A child's 'self'
+// voice speaks to a child who owns the phone; 'family' to whoever looks
+// after them. Needs a public-health review (asthma ideally by someone who
+// knows respiratory disease).
 export const AQHI_ADVICE: Record<AdviceGroup, Voiced> = {
   general: AQHI_GENERAL_ADVICE,
-  sensitive: AQHI_SENSITIVE_ADVICE,
-  outdoor: {
-    self: 'Cut down hard physical work outdoors and take more breaks.',
-    family: 'Call to remind them to cut down hard outdoor work and take more breaks.',
+  child: {
+    self: 'Play indoors today, and keep away from busy roads.',
+    family: 'Call to make sure the children play indoors and keep away from busy roads.',
+  },
+  older: {
+    self: 'Stay indoors where you can and cut down outdoor exertion.',
+    family: 'Call to remind them to stay indoors and cut down outdoor exertion.',
+  },
+  asthma: {
+    self: 'Cut down outdoor exertion, keep your reliever inhaler with you, and follow your asthma plan if symptoms start.',
+    family: 'Call to remind them to cut down outdoor exertion and keep their reliever inhaler with them.',
   },
 };
 
@@ -238,20 +251,22 @@ const HEAT_GENERAL_ADVICE: Voiced = {
   family: 'Call to remind them to drink water and stay somewhere cool.',
 };
 
-// HKO singles out older adults, young children, pregnant women and people
-// with chronic illness: for them it's staying somewhere cool, not only
-// pacing outdoor activity.
-const HEAT_SENSITIVE_ADVICE: Voiced = {
-  self: 'Stay somewhere cool or air-conditioned, drink water, and avoid going out in the hottest hours.',
-  family: 'Call to remind them to stay somewhere cool, drink water and avoid the hottest hours.',
-};
-
+// HKO singles out older adults and young children: for them it's staying
+// somewhere cool, not only pacing outdoor activity. Hot weather can also
+// set off asthma, so its sentence keeps the inhaler at hand.
 export const HEAT_ADVICE: Record<AdviceGroup, Voiced> = {
   general: HEAT_GENERAL_ADVICE,
-  sensitive: HEAT_SENSITIVE_ADVICE,
-  outdoor: {
-    self: 'Rest in the shade, drink water often, and stop work at once if you feel unwell.',
-    family: 'Call to remind them to rest in the shade and drink water often.',
+  child: {
+    self: 'Drink water often, play in the shade or indoors, and tell an adult if you feel hot or unwell.',
+    family: 'Call to make sure the children drink water often and play in the shade or indoors.',
+  },
+  older: {
+    self: 'Stay somewhere cool or air-conditioned, drink water, and avoid going out in the hottest hours.',
+    family: 'Call to remind them to stay somewhere cool, drink water and avoid the hottest hours.',
+  },
+  asthma: {
+    self: 'Stay somewhere cool, drink water, and keep your reliever inhaler with you.',
+    family: 'Call to remind them to stay somewhere cool and keep their reliever inhaler with them.',
   },
 };
 
@@ -461,26 +476,26 @@ export const ENVI_ACTION_COPY: Record<
     label: 'Air-con, windows up',
     sentence: 'In a vehicle, keep the windows closed and the air-con on.',
   },
+  // Heat and poor air indoors: what "keep rooms cool" (curtains, a fan)
+  // becomes when the windows must stay shut — config/enviKeywords.ts →
+  // ENVI_CONFLICTS. "Use air-con, windows closed" — one word over the limit.
+  airConWindowsClosed: {
+    label: 'Air-con, windows closed',
+    sentence: 'Keep cool with air-con rather than open windows, so polluted air stays out.',
+  },
   carryInhaler: {
     label: 'Carry inhaler',
     sentence: 'Keep your reliever inhaler with you, and follow your asthma plan if symptoms start.',
-  },
-  // "Follow your care plan" in the design draft — one word over the limit.
-  followCarePlan: {
-    label: 'Follow care plan',
-    sentence: 'Follow the care plan from your doctor or nurse, and get help if you feel worse than usual.',
-  },
-  restOften: {
-    label: 'Rest often',
-    sentence: 'Take regular breaks, keep cool and drink water.',
   },
   drinkBeforeThirsty: {
     label: 'Drink before thirsty',
     sentence: "Drink water regularly; don't wait until you feel thirsty.",
   },
-  keepMedicineCool: {
-    label: 'Keep medicine cool',
-    sentence: 'Store your medicines somewhere cool, out of the sun and hot cars.',
+  // A child who owns the phone, outdoors in the heat. "Rest in the shade
+  // often" — two words over the limit.
+  shadeBreaksOften: {
+    label: 'Shade breaks often',
+    sentence: 'Stop for a rest in the shade often, drink water, and tell an adult if you feel unwell.',
   },
   enjoyOutdoors: {
     label: 'Enjoy outdoors',
@@ -492,27 +507,22 @@ export const ENVI_ACTION_COPY: Record<
 // owner. Users see what the advice is based on, never how the index itself
 // is worked out.
 export const ENVI_FOR_YOU_COPY = {
-  // The card's line, e.g. "For you: Pregnant +1 · Outdoors now".
-  line: (who: string, where: string | null) => `For you: ${where ? `${who} · ${where}` : who}`,
-  moreIdentities: (count: number) => `+${count}`,
+  // The card's line, e.g. "For you: Older adult · Asthma · Outdoors now"
+  // (parts already joined by forYouLineFor).
+  line: (parts: readonly string[]) => `For you: ${parts.join(' · ')}`,
   // Where the owner is, when the app can tell.
   where: {
     indoors: 'Indoors now',
     outdoors: 'Outdoors now',
     transit: 'On the move',
   } as Record<KnownLocationContext, string>,
-  // Tracking off, and About you says "Often outdoors": a habit, not a sighting.
-  usuallyOutdoors: DAILY_ACTIVITY_COPY.outdoors.label,
   hint: 'Opens where you are now and your details',
-  // Top of the recommendations sheet: "Based on: Pregnant · Outdoors now".
+  // Top of the recommendations sheet: "Based on: Older adult · Outdoors now".
   basedOn: (parts: readonly string[]) => `Based on: ${parts.join(' · ')}`,
-  basedOnMedicine: PERSON_SUMMARY_COPY.medicine,
-  // For anyone on regular medicine. The app never names, judges, stops or
-  // changes a medicine.
-  medicineNote: 'Ask your doctor or pharmacist whether your medicine affects you in hot weather.',
-  // Bottom of the recommendations sheet while tracking is off — the only
-  // place it is said; never a pop-up.
+  // Bottom of the recommendations sheet, one quiet line each — the only
+  // places they are said; never a pop-up.
   trackingHint: 'Turn on location tracking for advice that fits where you are.',
+  ageHint: 'Add your age for advice that fits you.',
 };
 
 // The one-tap correction sheet the "For you" line opens.
@@ -528,7 +538,6 @@ export const LOCATION_CONTEXT_SHEET_COPY = {
   status: {
     tracking: 'From your recent locations.',
     override: 'Set by you. Lasts until you leave this spot or midnight.',
-    dailyActivity: 'From your answer "Often outdoors". Location tracking is off.',
     none: "We can't tell right now, so the advice is general.",
   } as Record<LocationContextSource, string>,
   backToAutomatic: 'Back to automatic',

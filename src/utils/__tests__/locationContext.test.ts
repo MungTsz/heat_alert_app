@@ -124,7 +124,6 @@ describe('resolveLocationContext', () => {
     trackingOn: true,
     fixes: track(20, 0, WALK, 20),
     places: PLACES,
-    dailyActivity: 'indoors' as const,
     override: null,
     position: at(0),
     nowMs: NOW,
@@ -138,14 +137,11 @@ describe('resolveLocationContext', () => {
     });
   });
 
-  it('without tracking: outdoors for "Often outdoors", unknown for everyone else', () => {
+  it('without tracking: always unknown, never a guess from habits', () => {
     expect(resolveLocationContext({ ...base, trackingOn: false })).toEqual({
       context: 'unknown',
       source: 'none',
     });
-    expect(
-      resolveLocationContext({ ...base, trackingOn: false, dailyActivity: 'outdoors' }),
-    ).toEqual({ context: 'outdoors', source: 'dailyActivity' });
   });
 
   it('puts the user’s correction first while the stay lasts', () => {

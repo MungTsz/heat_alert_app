@@ -60,7 +60,7 @@ const AlertProfileSheet = ({
 
           <ScrollView style={{ maxHeight: height * ALERT_UI.sheetScrollMaxHeightRatio }}>
             <AlertProfileEditor profile={profile} onChange={setProfile} forPlace={forPlace} />
-            {/* Conditions and medicine are health information — say
+            {/* Asthma and a birth year are personal information — say
                 plainly where they go. */}
             <InfoNote>{PROFILE_EDITOR_COPY.privacyNote}</InfoNote>
           </ScrollView>
@@ -70,7 +70,7 @@ const AlertProfileSheet = ({
               <Text style={styles.cancelText}>{PROFILE_EDITOR_COPY.cancel}</Text>
             </TouchableOpacity>
             {/* Saving means the answers have been looked at, so it also
-                settles a "Please check" left by the old-answer conversion. */}
+                settles a "Please check" left by converting earlier answers. */}
             <TouchableOpacity style={styles.saveButton} onPress={() => onSave(withoutReview(profile))}>
               <Text style={styles.saveText}>{PROFILE_EDITOR_COPY.save}</Text>
             </TouchableOpacity>

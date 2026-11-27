@@ -1,5 +1,5 @@
 // src/config/enviKeywords.ts
-import { HazardKind, IdentityGroup } from '../types/alerts';
+import { AgeGroup, HazardKind } from '../types/alerts';
 import { EnviActionId, LocationContext } from '../types/envi';
 
 // The Environmental Index card's keywords: which action tiles go with each
@@ -77,8 +77,8 @@ export const ENVI_HAZARD_ACTIONS: Record<HazardKind, Record<string, ContextActio
   },
 };
 
-// Heat and poor air together (both at ENVI_CONFIG.dualAdviceMinLevel or
-// above). A fixed set per context rather than the two lists merged: heat
+// Heat and poor air together (both advice levels at
+// ENVI_CONFIG.dualAdviceMinLevel or above). A fixed set per context rather than the two lists merged: heat
 // advice says find shade and air, air advice says shut the air out, and
 // merging them would show both. Same reasoning as DUAL_ADVICE in
 // alertCopy.ts.
@@ -92,42 +92,87 @@ export const ENVI_DUAL_ACTIONS: ContextActions = {
 // Environmental Index 1: one tile, nothing to warn about, for everyone.
 export const ENVI_CALM_ACTIONS: readonly EnviActionId[] = ['enjoyOutdoors'];
 
-// Who a person tip is for: one of the owner's About you identities, or an
-// owner who takes regular medicine. Never "Child": that answer exists only
-// for a family place's alerts, and the card always advises the owner.
-export type EnviTipAudience = Exclude<IdentityGroup, 'child'> | 'medicine';
+// Who a person tip is for: the owner's asthma, or the age group worked out
+// from their birth year (an adult without asthma gets no tip). The card
+// always advises the phone's owner, so a child tip speaks to a child who
+// owns the phone.
+export type EnviTipAudience = 'asthma' | Exclude<AgeGroup, 'adult'>;
 
 export type EnviPersonTip = {
   audience: EnviTipAudience;
   action: EnviActionId;
-  // Shown once ANY listed hazard is at this level (1-5) or above.
+  // Shown once ANY listed hazard's advice level (the person's level, not the
+  // environment's — utils/personGroup.adviceLevelOf) is at this level (1-5)
+  // or above.
   minLevel: Partial<Record<HazardKind, number>>;
-  // A general tile this one says more precisely for these people — it
-  // takes that tile's place instead of the last one.
-  refines?: EnviActionId;
+  // Only where the owner is one of these; absent = wherever they are.
+  contexts?: readonly LocationContext[];
+  // General tiles this one says more precisely for these people — it takes
+  // the first such tile's place instead of the last one.
+  refines?: readonly EnviActionId[];
 };
 
 // Tips for particular people, in priority order: the card shows only the
-// first that applies (in place of the general set's last tile), the
-// recommendations sheet lists them all. The same order picks which
-// identity the "For you" line names.
+// first that applies, the recommendations sheet lists them all. Asthma
+// leads: an attack is the most immediate danger and the inhaler the most
+// specific advice.
 export const ENVI_PERSON_TIPS: readonly EnviPersonTip[] = [
   { audience: 'asthma', action: 'carryInhaler', minLevel: { heat: 3, aqhi: 3 } },
-  { audience: 'heartLung', action: 'followCarePlan', minLevel: { heat: 3, aqhi: 3 } },
-  { audience: 'pregnant', action: 'restOften', minLevel: { heat: 2 } },
-  { audience: 'older', action: 'drinkBeforeThirsty', minLevel: { heat: 2 }, refines: 'drinkWater' },
-  { audience: 'otherChronic', action: 'followCarePlan', minLevel: { heat: 3 } },
-  { audience: 'medicine', action: 'keepMedicineCool', minLevel: { heat: 3 } },
+  { audience: 'older', action: 'drinkBeforeThirsty', minLevel: { heat: 2 }, refines: ['drinkWater'] },
+  {
+    audience: 'child',
+    action: 'shadeBreaksOften',
+    minLevel: { heat: 2 },
+    contexts: ['outdoors'],
+    // Any shade tile: one shade tile on the card, said the child's way.
+    refines: ['restInShade', 'moveToShade', 'waitInShade'],
+  },
 ];
 
-// The sheet's "ask your doctor or pharmacist" line for people on regular
-// medicine, from this heat level up. The app never judges a medicine, and
-// never suggests stopping or changing one.
-export const ENVI_MEDICINE_NOTE_MIN_HEAT_LEVEL = 2;
+// Two tiles that must never stand together when heat and poor air are
+// both a concern (the 'both' case, and anything a tip or "Go indoors soon"
+// adds). `tiles` clash with `against` — those tiles, or 'poorAir', any
+// air-quality advice at all. What the set says instead (`resolve`):
+// - a tile: one that does both safely takes the first of their slots;
+// - 'keepAgainst': the `against` tile takes the first slot, as it answers
+//   both hazards at once;
+// - null: `tiles` are dropped and nothing takes their place.
+// Health advice: needs a public-health review like every table here.
+export type EnviConflict = {
+  tiles: readonly EnviActionId[];
+  against: readonly EnviActionId[] | 'poorAir';
+  resolve: EnviActionId | 'keepAgainst' | null;
+};
 
-// Someone more at risk (any identity other than General adult, or regular
-// medicine) who is outdoors once the index reaches minLevel: the first tile
-// becomes "Go indoors soon".
+export const ENVI_CONFLICTS: readonly EnviConflict[] = [
+  // Cooling a room with curtains and a fan lets outdoor air in; with poor
+  // air the windows stay shut, so air-con does the cooling.
+  { tiles: ['keepRoomsCool'], against: ['windowsClosed'], resolve: 'airConWindowsClosed' },
+  // Heat advice moves outings to early morning or evening — but traffic
+  // pollution peaks in the rush hours, so on a poor-air day no time of day
+  // is advised at all.
+  { tiles: ['avoidMidday', 'avoidMiddayOutings'], against: 'poorAir', resolve: null },
+  // Resting in the shade keeps someone outside; going indoors answers the
+  // heat and the air at once.
+  {
+    tiles: ['restInShade', 'waitInShade', 'moveToShade', 'shadeBreaksOften'],
+    against: [
+      'goIndoors',
+      'goIndoorsNow',
+      'goIndoorsSoon',
+      'headIndoors',
+      'headIndoorsSooner',
+      'stayIndoors',
+      'waitIndoors',
+      'lessTimeOutside',
+    ],
+    resolve: 'keepAgainst',
+  },
+];
+
+// Someone more at risk (a child, an older adult, anyone with asthma —
+// utils/personGroup.isMoreAtRisk) who is outdoors once the index reaches
+// minLevel: the first tile becomes "Go indoors soon".
 export const ENVI_ESCALATION = {
   minLevel: 4,
   action: 'goIndoorsSoon' as EnviActionId,

@@ -34,8 +34,8 @@ import { ALERT_UI } from '../config/alertUiConfig';
 import { sendSampleNotification } from '../services/alertCheckService';
 import {
   summarizeAlertLevels,
-  summarizeDailyLife,
-  summarizeIdentities,
+  summarizeBirthYear,
+  summarizePerson,
 } from '../utils/alertProfile';
 import { describeSentAt } from '../utils/alertMessages';
 
@@ -180,13 +180,14 @@ const AlertsScreen = () => {
             onPress={() => setEditingAboutYou(true)}
             accessibilityRole="button"
           >
-            {/* Who (label), then everyday life, then what it adds up to. */}
+            {/* Who (label), then the birth year it comes from, then what it
+                adds up to. */}
             <View style={styles.summaryText}>
               <Text style={styles.rowLabel} numberOfLines={2}>
-                {summarizeIdentities(settings.currentLocationProfile.identities)}
+                {summarizePerson(settings.currentLocationProfile)}
               </Text>
               <Text style={styles.rowDescription}>
-                {summarizeDailyLife(settings.currentLocationProfile)}
+                {summarizeBirthYear(settings.currentLocationProfile)}
               </Text>
               <Text style={styles.rowDescription}>
                 {summarizeAlertLevels(settings.currentLocationProfile)}

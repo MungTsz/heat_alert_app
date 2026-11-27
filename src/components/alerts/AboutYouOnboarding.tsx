@@ -2,33 +2,35 @@
 import React, { useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertPerson } from '../../types/alerts';
+import { PlaceAlertProfile } from '../../types/alerts';
 import { ONBOARDING_COPY, PROFILE_EDITOR_COPY } from '../../config/alertCopy';
 import { ALERT_UI } from '../../config/alertUiConfig';
 import { useNotificationSettings } from '../../hooks/useNotificationSettings';
-import { personOf, withoutReview } from '../../utils/alertProfile';
+import { withPerson, withoutReview } from '../../utils/alertProfile';
 import AlertPersonQuestions from './AlertPersonQuestions';
+import KeptLevelsNote from './KeptLevelsNote';
 import InfoNote from '../addPlace/InfoNote';
 
 // Asked once, on first launch: who the phone's owner is decides when alerts
 // for their own location arrive, and it rarely changes — so it is a
 // one-time set of questions here rather than an always-open form in the
-// Alerts tab. Only the three About you questions are asked; hazards and
+// Alerts tab. Only the two About you questions are asked; hazards and
 // Advanced levels keep their defaults and live behind Alerts → About you.
-// Shown once more, as "Please check your details", to someone whose old
-// one-choice answer was converted with a guess (needsReview).
+// Shown once more, as "Please check your details", to someone whose
+// earlier answers were converted (needsReview) — with the choice to keep
+// any earlier, more careful alert levels (KeptLevelsNote).
 const AboutYouOnboarding = () => {
   const { settings, loading, update } = useNotificationSettings();
   const profile = settings.currentLocationProfile;
   // Local until Continue, so nothing is saved half-answered.
-  const [draft, setDraft] = useState<AlertPerson | null>(null);
+  const [draft, setDraft] = useState<PlaceAlertProfile | null>(null);
   const review = profile.needsReview === true;
   const visible = !loading && (!settings.aboutYouConfirmed || review);
-  const person = draft ?? personOf(profile);
+  const current = draft ?? profile;
 
   const confirm = () =>
     update({
-      currentLocationProfile: withoutReview({ ...profile, ...person }),
+      currentLocationProfile: withoutReview(current),
       aboutYouConfirmed: true,
     });
 
@@ -49,7 +51,12 @@ const AboutYouOnboarding = () => {
           </Text>
 
           <View style={styles.questions}>
-            <AlertPersonQuestions voice="self" person={person} onChange={setDraft} />
+            <AlertPersonQuestions
+              voice="self"
+              person={current}
+              onChange={person => setDraft(withPerson(current, person))}
+            />
+            {review && <KeptLevelsNote profile={current} onChange={setDraft} />}
           </View>
 
           <InfoNote>{PROFILE_EDITOR_COPY.privacyNote}</InfoNote>

@@ -9,7 +9,7 @@ import { ENVI_ACTION_ICONS, ENVI_WARNING_ICON } from '../config/enviKeywordIcons
 import { ENVI_TONES } from '../config/enviConfig';
 import { HazardReadings, getEnviLevel, getEnviLevelInfo } from '../utils/enviUtils';
 import { EnviAdviceFor, GENERAL_ADVICE_FOR, enviKeywordsFor } from '../utils/enviKeywords';
-import { basedOnFor } from '../utils/enviForYou';
+import { basedOnFor, needsAgeHint } from '../utils/enviForYou';
 import { enviSummaryFor } from '../utils/enviSummary';
 
 type Props = {
@@ -38,11 +38,10 @@ const TONE = ENVI_TONES.sheet;
 // 3. the health risk at this level;
 // 4. recommended actions as full sentences: "Based on: …" first, led during
 //    a live alert by that alert's own advice for the user, then the card's
-//    tiles, every other tip for this person, and for regular medicine the
-//    "ask your doctor or pharmacist" line;
+//    tiles, the tiles that didn't fit and every other tip for this person;
 // 5. the official HKO and EPD pages;
-// 6. with tracking off, one line saying it would fit the advice to where
-//    the user is.
+// 6. one quiet line each, when it applies: tracking off (advice could fit
+//    where the user is), no birth year (advice could fit their age).
 // Built on ForecastSheet, a Modal with onRequestClose, so Android's back
 // button closes it first.
 const EnviDetailSheet: React.FC<Props> = ({
@@ -59,7 +58,7 @@ const EnviDetailSheet: React.FC<Props> = ({
   const info = level === null ? null : getEnviLevelInfo(level);
   const summary = enviSummaryFor(current, nowMs);
   const adviceFor = advice ?? GENERAL_ADVICE_FOR;
-  const { warnings, sheetActions, medicineNote } = enviKeywordsFor(current, nowMs, adviceFor);
+  const { warnings, sheetActions } = enviKeywordsFor(current, nowMs, adviceFor);
   const hasAdvice = liveAdvice !== null || sheetActions.length > 0;
 
   return (
@@ -102,7 +101,7 @@ const EnviDetailSheet: React.FC<Props> = ({
             {/* Only when the advice is personal; at level 1 everyone gets
                 the same calm tile. */}
             {advice && level !== null && level > 1 && (
-              <Text style={styles.basedOn}>{basedOnFor(advice)}</Text>
+              <Text style={styles.basedOn}>{basedOnFor(advice, nowMs)}</Text>
             )}
             {liveAdvice !== null && <Text style={styles.liveAdvice}>{liveAdvice}</Text>}
             {sheetActions.map(id => {
@@ -114,9 +113,6 @@ const EnviDetailSheet: React.FC<Props> = ({
                 </View>
               );
             })}
-            {medicineNote && (
-              <Text style={styles.body}>{ENVI_FOR_YOU_COPY.medicineNote}</Text>
-            )}
           </>
         )}
 
@@ -132,7 +128,10 @@ const EnviDetailSheet: React.FC<Props> = ({
         ))}
 
         {trackingOn === false && (
-          <Text style={styles.trackingHint}>{ENVI_FOR_YOU_COPY.trackingHint}</Text>
+          <Text style={styles.footHint}>{ENVI_FOR_YOU_COPY.trackingHint}</Text>
+        )}
+        {advice && needsAgeHint(advice) && (
+          <Text style={styles.footHint}>{ENVI_FOR_YOU_COPY.ageHint}</Text>
         )}
       </ScrollView>
     </ForecastSheet>
@@ -166,7 +165,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, fontSize: 14, lineHeight: 20, color: '#333' },
   basedOn: { fontSize: 13, lineHeight: 18, color: TONE.mutedText, marginBottom: 8 },
   link: { fontSize: 14, color: '#1E66D0', paddingVertical: 4 },
-  trackingHint: {
+  footHint: {
     fontSize: 13,
     lineHeight: 18,
     color: TONE.mutedText,

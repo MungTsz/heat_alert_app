@@ -66,9 +66,8 @@ const mumsHome: BookmarkEntry = {
   radiusMeters: 100,
   updatedAt: 1,
   alertProfile: {
-    identities: ['older'],
-    takesRegularMedicine: false,
-    dailyActivity: 'indoors',
+    birthYear: 1950,
+    hasAsthma: false,
     caringFor: 'family',
     hazards: { heat: true, aqhi: true },
   },

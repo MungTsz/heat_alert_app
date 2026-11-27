@@ -39,14 +39,13 @@ export type EnviActionId =
   | 'watchSymptoms'
   | 'windowsClosed'
   | 'windowsUp'
-  // Heat and poor air together, in a vehicle
+  // Heat and poor air together: in a vehicle, and indoors
   | 'airConWindowsUp'
+  | 'airConWindowsClosed'
   // For particular people (config/enviKeywords.ts → ENVI_PERSON_TIPS)
   | 'carryInhaler'
-  | 'followCarePlan'
-  | 'restOften'
   | 'drinkBeforeThirsty'
-  | 'keepMedicineCool'
+  | 'shadeBreaksOften'
   // Environmental Index 1
   | 'enjoyOutdoors';
 
@@ -60,10 +59,20 @@ export type LocationContext = 'indoors' | 'outdoors' | 'transit' | 'unknown';
 // A context the user can pick in the correction sheet.
 export type KnownLocationContext = Exclude<LocationContext, 'unknown'>;
 
-// Where a context came from — the "For you" line words a guess from the
-// daily answer differently from what tracking saw.
+// Where a context came from — the correction sheet says which.
 // - tracking: judged from recent tracked positions;
 // - override: the user picked it for this stay;
-// - dailyActivity: tracking is off and About you says "Often outdoors";
-// - none: nothing to go on (always with 'unknown').
-export type LocationContextSource = 'tracking' | 'override' | 'dailyActivity' | 'none';
+// - none: nothing to go on (always with 'unknown') — tracking off included:
+//   the app never guesses where someone is from a habit.
+export type LocationContextSource = 'tracking' | 'override' | 'none';
+
+// How the card's advice combines heat and air quality, from each hazard's
+// advice level (the person's level — utils/personGroup.adviceLevelOf):
+// - calm:   both at 1 — the calm tile, for everyone;
+// - single: only one at 2 or above — that hazard's tiles;
+// - both:   both at 2 or above, but not both at the dual level — the
+//           higher one's tiles, plus one from the other that doesn't
+//           contradict them (config/enviKeywords.ts → ENVI_CONFLICTS);
+// - dual:   both at ENVI_CONFIG.dualAdviceMinLevel or above — the fixed
+//           combined tiles, never the two lists merged.
+export type EnviAdviceCase = 'calm' | 'single' | 'both' | 'dual';
