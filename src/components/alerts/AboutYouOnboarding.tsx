@@ -18,15 +18,22 @@ import InfoNote from '../addPlace/InfoNote';
 // Advanced levels keep their defaults and live behind Alerts → About you.
 // Shown once more, as "Please check your details", to someone whose
 // earlier answers were converted (needsReview) — with the choice to keep
-// any earlier, more careful alert levels (KeptLevelsNote).
+// any earlier, more careful alert levels (KeptLevelsNote) — and to anyone
+// who finished it before the age range was required without giving one.
 const AboutYouOnboarding = () => {
   const { settings, loading, update } = useNotificationSettings();
   const profile = settings.currentLocationProfile;
   // Local until Continue, so nothing is saved half-answered.
   const [draft, setDraft] = useState<PlaceAlertProfile | null>(null);
-  const review = profile.needsReview === true;
+  // Answered before an age range was required, without one (e.g. a birth
+  // year left blank): asked once more, as a check, until a range is picked.
+  const missingAge = settings.aboutYouConfirmed && profile.ageBand === null;
+  const review = profile.needsReview === true || missingAge;
   const visible = !loading && (!settings.aboutYouConfirmed || review);
   const current = draft ?? profile;
+  // The age range is required — there is no skip answer, and advice and
+  // alert levels depend on it. Asthma always has an answer ("No" first).
+  const canContinue = current.ageBand !== null;
 
   const confirm = () =>
     update({
@@ -36,7 +43,7 @@ const AboutYouOnboarding = () => {
 
   return (
     // No onRequestClose dismissal: Android back must not skip the
-    // questions; Continue always works since every question has an answer.
+    // questions; Continue works once an age range is picked.
     <Modal visible={visible} animationType="fade" onRequestClose={() => {}} statusBarTranslucent>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content}>
@@ -63,12 +70,21 @@ const AboutYouOnboarding = () => {
         </ScrollView>
 
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.continueButton} onPress={confirm} accessibilityRole="button">
+          <TouchableOpacity
+            style={[styles.continueButton, !canContinue && styles.continueButtonDisabled]}
+            onPress={confirm}
+            disabled={!canContinue}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canContinue }}
+            accessibilityHint={canContinue ? undefined : ONBOARDING_COPY.ageRequired}
+          >
             <Text style={styles.continueText}>
               {review ? ONBOARDING_COPY.reviewContinue : ONBOARDING_COPY.continue}
             </Text>
           </TouchableOpacity>
-          <Text style={styles.laterHint}>{ONBOARDING_COPY.laterHint}</Text>
+          <Text style={styles.laterHint}>
+            {canContinue ? ONBOARDING_COPY.laterHint : ONBOARDING_COPY.ageRequired}
+          </Text>
         </View>
       </SafeAreaView>
     </Modal>
@@ -100,6 +116,7 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     alignItems: 'center',
   },
+  continueButtonDisabled: { backgroundColor: ALERT_UI.disabledButtonColor },
   continueText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   laterHint: {
     fontSize: 12,

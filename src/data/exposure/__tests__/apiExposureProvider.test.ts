@@ -3,6 +3,8 @@ jest.mock('../../../services/exposureApi', () => ({
   ingestExposureGpx: jest.fn(),
   waitForIngestBatch: jest.fn(),
   fetchHourlyExposure: jest.fn(),
+  fetchExposureOutlook: jest.fn(),
+  fetchExposureRoutine: jest.fn(),
 }));
 
 import {
@@ -10,6 +12,8 @@ import {
   ingestExposureGpx,
   waitForIngestBatch,
   fetchHourlyExposure,
+  fetchExposureOutlook,
+  fetchExposureRoutine,
 } from '../../../services/exposureApi';
 import { apiExposureProvider } from '../apiExposureProvider';
 import { ExposureIngestFeature } from '../../../types/exposure';
@@ -146,5 +150,24 @@ describe('apiExposureProvider.getHourlyReport', () => {
     const report = await apiExposureProvider.getHourlyReport('local-device');
     expect(report.segments).toEqual([]);
     expect(report.totalExposure).toBe(0);
+  });
+});
+
+describe('apiExposureProvider.getOutlook / getRoutine', () => {
+  const mockedOutlook = fetchExposureOutlook as jest.Mock;
+  const mockedRoutine = fetchExposureRoutine as jest.Mock;
+
+  it('fetches the day and adapts the body', async () => {
+    mockedOutlook.mockResolvedValue({ status: 'computing' });
+    const outlook = await apiExposureProvider.getOutlook('local-device', '2026-12-04');
+    expect(mockedOutlook).toHaveBeenCalledWith('local-device', '2026-12-04');
+    expect(outlook).toMatchObject({ date: '2026-12-04', status: 'computing', items: [] });
+  });
+
+  it('forwards as_of and day type for the routine', async () => {
+    mockedRoutine.mockResolvedValue({ status: 'learning', progress: { days_seen: 2, days_needed: 6 } });
+    const routine = await apiExposureProvider.getRoutine('local-device', '2026-12-04', 'weekday');
+    expect(mockedRoutine).toHaveBeenCalledWith('local-device', '2026-12-04', 'weekday');
+    expect(routine.progress).toEqual({ daysSeen: 2, daysNeeded: 6 });
   });
 });

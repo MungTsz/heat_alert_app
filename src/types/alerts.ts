@@ -22,7 +22,9 @@ export type AgeBand = 'child' | 'teen' | 'adult' | 'older';
 // at a place. Only two facts are asked: the age range and asthma. Health
 // data: kept on the phone only (see BookmarkEntry.alertProfile).
 export type AlertPerson = {
-  // null = "Prefer not to say" (the question can be skipped): an adult.
+  // null = not answered yet: an adult. The welcome form can't be finished
+  // without a range, so this is only a profile from before that (or a
+  // place's own answers never given).
   ageBand: AgeBand | null;
   // An extra condition on top of any age group ("older adult + asthma").
   hasAsthma: boolean;

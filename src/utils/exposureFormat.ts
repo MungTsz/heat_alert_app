@@ -24,8 +24,12 @@ export const formatDateTime = (ms: number): string =>
 
 // "CLEAR WATER BAY ROAD" → "Clear Water Bay Road": the backend sends the
 // Lands Department's all-caps names, which read as shouting in a sheet.
+// A letter after an apostrophe stays lower case ("Queen's Road", not
+// "Queen'S Road"): \b alone counts the apostrophe as a word break.
 export const formatRoadName = (raw: string): string =>
-  raw.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+  raw
+    .toLowerCase()
+    .replace(/(^|[^a-z'’])([a-z])/g, (_match, before: string, letter: string) => before + letter.toUpperCase());
 
 // "via Clear Water Bay Road → Hang Hau Road +2 more" — only the first few
 // roads, in travel order; a long bus ride can touch a dozen.

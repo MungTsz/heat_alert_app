@@ -1,11 +1,14 @@
 import {
   deleteExposureDay,
+  fetchExposureOutlook,
+  fetchExposureRoutine,
   fetchHourlyExposure,
   ingestExposureGpx,
   ingestExposurePings,
   waitForIngestBatch,
 } from '../../services/exposureApi';
 import { buildExposureReport } from '../../utils/hourlyExposureAdapter';
+import { adaptOutlook, adaptRoutine } from '../../utils/exposureOutlookAdapter';
 import { ExposureDataProvider, ExposureIngestResult } from './types';
 
 // /ingest only queues a background job now — wait for it here so callers
@@ -22,4 +25,8 @@ export const apiExposureProvider: ExposureDataProvider = {
   ingestGpx: async (pid, gpxText) => waitForResult(await ingestExposureGpx(pid, gpxText)),
   getHourlyReport: async pid => buildExposureReport(await fetchHourlyExposure(pid)),
   deleteDay: deleteExposureDay,
+  getRoutine: async (pid, asOf, dayType) =>
+    adaptRoutine(await fetchExposureRoutine(pid, asOf, dayType)),
+  getOutlook: async (pid, dateKey) =>
+    adaptOutlook(await fetchExposureOutlook(pid, dateKey), dateKey),
 };

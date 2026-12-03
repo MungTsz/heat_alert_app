@@ -8,6 +8,11 @@ import {
   ExposureIngestAccepted,
   ExposureIngestFeature,
 } from '../types/exposure';
+import {
+  ExposureDayType,
+  ExposureOutlookWire,
+  ExposureRoutineWire,
+} from '../types/exposureOutlook';
 
 // The backend sits behind an ngrok free-plan tunnel, which may answer with an
 // HTML interstitial instead of the API's JSON unless this header is present.
@@ -244,6 +249,50 @@ export const deleteExposureDay = async (pid: string, dateKey: string): Promise<v
       response.status,
     );
   }
+};
+
+// GET /routine/{pid}: the person's usual places and hours, learned from
+// their own tracked days. `asOf` (YYYY-MM-DD) is the day the routine is
+// wanted for; `dayType` picks the weekday or weekend routine (the backend
+// works it out from asOf when left out). Raw body — the adapter maps it.
+export const fetchExposureRoutine = async (
+  pid: string,
+  asOf: string,
+  dayType?: ExposureDayType,
+): Promise<ExposureRoutineWire> => {
+  const query = `as_of=${encodeURIComponent(asOf)}${dayType ? `&day_type=${encodeURIComponent(dayType)}` : ''}`;
+  const response = await fetchWithTimeout(
+    `${EXPOSURE_API_CONFIG.baseUrl}/routine/${encodeURIComponent(pid)}?${query}`,
+  );
+  if (!response.ok) {
+    const detail = await readErrorDetail(response);
+    throw new ExposureApiError(
+      `Reading your routine failed (${response.status})${detail ? `: ${detail}` : ''}`,
+      response.status,
+    );
+  }
+  return response.json();
+};
+
+// GET /outlook/{pid}?date=: tomorrow's expected exposure at the person's
+// usual places and hours vs their usual. A "computing" status is a normal
+// 200 — the backend is working it out in the background and the caller
+// polls (hooks/useExposureOutlook). Raw body — the adapter maps it.
+export const fetchExposureOutlook = async (
+  pid: string,
+  dateKey: string,
+): Promise<ExposureOutlookWire> => {
+  const response = await fetchWithTimeout(
+    `${EXPOSURE_API_CONFIG.baseUrl}/outlook/${encodeURIComponent(pid)}?date=${encodeURIComponent(dateKey)}`,
+  );
+  if (!response.ok) {
+    const detail = await readErrorDetail(response);
+    throw new ExposureApiError(
+      `Reading tomorrow's outlook failed (${response.status})${detail ? `: ${detail}` : ''}`,
+      response.status,
+    );
+  }
+  return response.json();
 };
 
 const placeLabelUrl = (labelId: string): string =>

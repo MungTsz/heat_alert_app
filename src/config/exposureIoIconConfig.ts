@@ -6,10 +6,12 @@ import {
   GraduationCap,
   House,
   LucideIcon,
+  MapPin,
   Mountain,
+  Route,
   TrainFront,
 } from 'lucide-react-native';
-import { ExposureIo } from '../types/exposure';
+import { ExposureIo, ExposurePointKind } from '../types/exposure';
 import { KnownLocationContext } from '../types/envi';
 
 // Per-io icons, next to (not inside) EXPOSURE_IO_CONFIG: pure utils such as
@@ -41,4 +43,12 @@ export const LOCATION_CONTEXT_ICONS: Record<KnownLocationContext, LucideIcon> = 
   indoors: EXPOSURE_IO_ICONS['Other Indoor'],
   outdoors: EXPOSURE_IO_ICONS.Outdoor,
   transit: EXPOSURE_IO_ICONS.Vehicle,
+};
+
+// A stay (at one place) or a route (moving along roads or rails), on the
+// Exposure tab's "Tomorrow" rows — next to the io icon, which says what
+// kind of place or vehicle it is.
+export const EXPOSURE_KIND_ICONS: Record<ExposurePointKind, LucideIcon> = {
+  stay: MapPin,
+  route: Route,
 };

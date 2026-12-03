@@ -1,0 +1,284 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`EXPOSURE_OUTLOOK_SAMPLES matches the reviewed wording 1`] = `
+"
+## mixed-adult — Every level — adult
+For: Adult
+Tomorrow, Fri 4 Dec
+Summary [much_higher]: Much higher than usual at 1 of your usual times
+- 7AM · stay Home · Home · Usual
+    Sheet: 7AM · Home — About the same as usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.60 to 0.85 %AR·h here. Tomorrow: about 0.72 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 13 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 8AM · route Vehicle · Nathan Road · Higher
+    Sheet: 8AM · Nathan Road — Higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.90 to 1.30 %AR·h here. Tomorrow: about 1.70 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 9AM · stay Office · Office · Higher
+    Sheet: 9AM · Office — Higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.50 to 0.70 %AR·h here. Tomorrow: about 0.95 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 15 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 12NN · route Outdoor · Queen’s Road Central · Much higher
+    Sheet: 12NN · Queen’s Road Central — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 1.20 to 1.80 %AR·h here. Tomorrow: about 3.10 %AR·h.
+    Based on 9 past weekdays.
+    Forecast made about 18 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 6PM · route MTR · MTR · --
+    Sheet: 6PM · MTR — Not available right now
+    There is no forecast for this time yet, so it can’t be compared.
+    Forecast made about 24 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+Footer: Based on your usual weekdays
+Footer: Forecast — may change.
+Footer: Updated 6:05 pm
+
+## mixed-older — Every level — older adult
+For: Older adult
+Tomorrow, Fri 4 Dec
+Summary [much_higher]: Much higher than usual at 3 of your usual times
+- 7AM · stay Home · Home · Higher (backend: usual)
+    Sheet: 7AM · Home — Higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.60 to 0.85 %AR·h here. Tomorrow: about 0.72 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 13 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Usual" here.
+- 8AM · route Vehicle · Nathan Road · Much higher (backend: higher)
+    Sheet: 8AM · Nathan Road — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.90 to 1.30 %AR·h here. Tomorrow: about 1.70 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Higher" here.
+- 9AM · stay Office · Office · Much higher (backend: higher)
+    Sheet: 9AM · Office — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.50 to 0.70 %AR·h here. Tomorrow: about 0.95 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 15 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Higher" here.
+- 12NN · route Outdoor · Queen’s Road Central · Much higher
+    Sheet: 12NN · Queen’s Road Central — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 1.20 to 1.80 %AR·h here. Tomorrow: about 3.10 %AR·h.
+    Based on 9 past weekdays.
+    Forecast made about 18 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 6PM · route MTR · MTR · --
+    Sheet: 6PM · MTR — Not available right now
+    There is no forecast for this time yet, so it can’t be compared.
+    Forecast made about 24 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+Footer: Based on your usual weekdays
+Footer: Forecast — may change.
+Footer: Updated 6:05 pm
+
+## mixed-child — Every level — child
+For: Child
+Tomorrow, Fri 4 Dec
+Summary [much_higher]: Much higher than usual at 3 of your usual times
+- 7AM · stay Home · Home · Higher (backend: usual)
+    Sheet: 7AM · Home — Higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.60 to 0.85 %AR·h here. Tomorrow: about 0.72 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 13 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Usual" here.
+- 8AM · route Vehicle · Nathan Road · Much higher (backend: higher)
+    Sheet: 8AM · Nathan Road — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.90 to 1.30 %AR·h here. Tomorrow: about 1.70 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Higher" here.
+- 9AM · stay Office · Office · Much higher (backend: higher)
+    Sheet: 9AM · Office — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.50 to 0.70 %AR·h here. Tomorrow: about 0.95 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 15 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Higher" here.
+- 12NN · route Outdoor · Queen’s Road Central · Much higher
+    Sheet: 12NN · Queen’s Road Central — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 1.20 to 1.80 %AR·h here. Tomorrow: about 3.10 %AR·h.
+    Based on 9 past weekdays.
+    Forecast made about 18 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 6PM · route MTR · MTR · --
+    Sheet: 6PM · MTR — Not available right now
+    There is no forecast for this time yet, so it can’t be compared.
+    Forecast made about 24 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+Footer: Based on your usual weekdays
+Footer: Forecast — may change.
+Footer: Updated 6:05 pm
+
+## mixed-asthma — Every level — adult with asthma
+For: Adult · Asthma
+Tomorrow, Fri 4 Dec
+Summary [much_higher]: Much higher than usual at 3 of your usual times
+- 7AM · stay Home · Home · Higher (backend: usual)
+    Sheet: 7AM · Home — Higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.60 to 0.85 %AR·h here. Tomorrow: about 0.72 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 13 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Usual" here.
+- 8AM · route Vehicle · Nathan Road · Much higher (backend: higher)
+    Sheet: 8AM · Nathan Road — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.90 to 1.30 %AR·h here. Tomorrow: about 1.70 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Higher" here.
+- 9AM · stay Office · Office · Much higher (backend: higher)
+    Sheet: 9AM · Office — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.50 to 0.70 %AR·h here. Tomorrow: about 0.95 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 15 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+    This is one level earlier for you: most people see "Higher" here.
+- 12NN · route Outdoor · Queen’s Road Central · Much higher
+    Sheet: 12NN · Queen’s Road Central — Much higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 1.20 to 1.80 %AR·h here. Tomorrow: about 3.10 %AR·h.
+    Based on 9 past weekdays.
+    Forecast made about 18 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 6PM · route MTR · MTR · --
+    Sheet: 6PM · MTR — Not available right now
+    There is no forecast for this time yet, so it can’t be compared.
+    Forecast made about 24 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+Footer: Based on your usual weekdays
+Footer: Forecast — may change.
+Footer: Updated 6:05 pm
+
+## all-usual — All as usual
+For: Adult
+Tomorrow, Fri 4 Dec
+Summary [usual]: About the same as usual at all your usual times
+- 7AM · stay Home · Home · Usual
+    Sheet: 7AM · Home — About the same as usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.60 to 0.85 %AR·h here. Tomorrow: about 0.72 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 9AM · stay School · School · Usual
+    Sheet: 9AM · School — About the same as usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 0.40 to 0.60 %AR·h here. Tomorrow: about 0.52 %AR·h.
+    Based on 12 past weekdays.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+Footer: Based on your usual weekdays
+Footer: Forecast — may change.
+Footer: Updated 6:05 pm
+
+## all-unavailable — No forecast for any time
+For: Adult
+Tomorrow, Fri 4 Dec
+Summary [unavailable]: Not available for your usual times right now
+- 8AM · stay Home · Home · --
+    Sheet: 8AM · Home — Not available right now
+    There is no forecast for this time yet, so it can’t be compared.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+- 5PM · route MTR · MTR · --
+    Sheet: 5PM · MTR — Not available right now
+    There is no forecast for this time yet, so it can’t be compared.
+    Forecast made about 14 hours ahead. Forecasts further ahead change more.
+    Children, older adults and people with asthma see warnings one level earlier.
+Footer: Based on your usual weekdays
+Footer: Forecast — may change.
+Footer: Updated 6:05 pm
+
+## weekend — A weekend day
+For: Adult
+Tomorrow, Sat 5 Dec
+Summary [higher]: Higher than usual at 1 of your usual times
+- 3PM · route Outdoor · Country park · Higher
+    Sheet: 3PM · Country park — Higher than usual
+    The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.
+    Usually 1.00 to 1.40 %AR·h here. Tomorrow: about 1.90 %AR·h.
+    Based on 5 past weekend days.
+    Children, older adults and people with asthma see warnings one level earlier.
+Footer: Based on your usual weekends
+Footer: Forecast — may change.
+
+## empty — No usual times tomorrow
+For: Adult
+Tomorrow, Fri 4 Dec
+(empty) Nothing unusual expected at your usual times
+Footer: Based on your usual weekdays
+Footer: Forecast — may change.
+Footer: Updated 6:05 pm
+
+## loading — First fetch
+For: Adult
+Tomorrow, Fri 4 Dec
+[spinner] Working out tomorrow…
+
+## computing — Computing
+For: Adult
+Tomorrow, Fri 4 Dec
+[spinner] Working out tomorrow…
+
+## computing-gave-up — Still computing after the last poll
+For: Adult
+Tomorrow, Fri 4 Dec
+(slow) Taking longer than usual. Pull down to check again.
+
+## learning — Learning the routine
+For: Adult
+Tomorrow, Fri 4 Dec
+(learning) Learning your routine: 4 of 6 weekdays
+
+## learning-weekend — Learning the weekend routine
+For: Adult
+Tomorrow, Sat 5 Dec
+(learning) Learning your routine: 1 of 4 weekend days
+
+## learning-no-progress — Learning, progress unknown
+For: Adult
+Tomorrow, Fri 4 Dec
+(learning) Learning your routine. Keep tracking for a few more days.
+
+## stale — Routine out of date
+For: Adult
+Tomorrow, Fri 4 Dec
+(stale) Your routine needs updating. Keep tracking for a few days.
+
+## error — Backend error
+For: Adult
+Tomorrow, Fri 4 Dec
+(unavailable) Tomorrow’s outlook is not available right now.
+
+## unavailable — Not configured / call failed
+For: Adult
+Tomorrow, Fri 4 Dec
+(unavailable) Tomorrow’s outlook is not available right now.
+"
+`;

@@ -10,6 +10,9 @@ export const ALERT_UI = {
   selectedTint: '#FDECEC',
   optionBorderColor: '#E4E4E4',
   optionRadius: 12,
+  // A main button that can't be pressed yet (the welcome form's Continue
+  // before an age range is picked) — the same grey as Add place's Next.
+  disabledButtonColor: '#C9C9C9',
   // Space between stacked answer cards (the About you age ranges).
   optionGap: 8,
   // The square (select all) / circle (pick one) on each answer card.

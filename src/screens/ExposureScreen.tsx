@@ -14,7 +14,12 @@ import { useExposureHistory } from '../hooks/useExposureHistory';
 import { useExposureDevices } from '../hooks/useExposureDevices';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { usePlaceStays } from '../hooks/usePlaceStays';
-import { toHkDateKey } from '../utils/hkDate';
+import { useExposureOutlook } from '../hooks/useExposureOutlook';
+import { useNotificationSettings } from '../hooks/useNotificationSettings';
+import ExposureTomorrowCard from '../components/ExposureTomorrowCard';
+import { EXPOSURE_OUTLOOK_CONFIG } from '../config/exposureOutlookConfig';
+import { personOf } from '../utils/alertProfile';
+import { addHkDays, toHkDateKey } from '../utils/hkDate';
 import { formatDuration } from '../utils/exposureFormat';
 import { openPlace } from '../services/navigationBus';
 import { EXPOSURE_SCREEN_COPY } from '../config/exposureScreenConfig';
@@ -34,10 +39,23 @@ const ExposureScreen = () => {
   const { devices, removeDevice, refresh: refreshDevices } = useExposureDevices();
   const placeStays = usePlaceStays(trackingEnabled ? todayReport : null);
 
-  const handleRefresh = useCallback(
-    () => Promise.all([refreshToday(), refreshHistory(), refreshDevices()]).then(() => {}),
-    [refreshToday, refreshHistory, refreshDevices],
+  // Tomorrow's outlook for the owner (polled only while this tab is open)
+  // and their About you answers, which shift its levels on the phone.
+  const tomorrowKey = useMemo(() => addHkDays(toHkDateKey(), EXPOSURE_OUTLOOK_CONFIG.daysAhead), []);
+  const { state: outlookState, refresh: refreshOutlook } = useExposureOutlook(tomorrowKey);
+  const { settings: notificationSettings } = useNotificationSettings();
+  const owner = useMemo(
+    () => personOf(notificationSettings.currentLocationProfile),
+    [notificationSettings.currentLocationProfile],
   );
+
+  const handleRefresh = useCallback(() => {
+    // Not awaited: while the backend is still computing, the outlook keeps
+    // polling for up to a couple of minutes — the pull spinner shouldn't
+    // wait for that; the card shows its own.
+    refreshOutlook();
+    return Promise.all([refreshToday(), refreshHistory(), refreshDevices()]).then(() => {});
+  }, [refreshOutlook, refreshToday, refreshHistory, refreshDevices]);
   const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
   const todayKey = useMemo(() => toHkDateKey(), []);
@@ -61,6 +79,8 @@ const ExposureScreen = () => {
         </View>
 
         <ImportProgressBanner />
+
+        <ExposureTomorrowCard state={outlookState} person={owner} date={tomorrowKey} />
 
         <Text style={styles.sectionLabel}>{EXPOSURE_SCREEN_COPY.myDayTitle}</Text>
         {!trackingEnabled ? (

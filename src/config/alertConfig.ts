@@ -193,9 +193,9 @@ export const CURRENT_LOCATION_PLACE_ID = 'current';
 
 export const HAZARD_KINDS: readonly HazardKind[] = ['heat', 'aqhi'];
 
-// What applies when a question is skipped: no age range (an adult) and no
-// asthma — the least careful answers, so a skipped question never makes
-// alerts come earlier than someone asked for.
+// What applies before the questions are answered: no age range (an adult)
+// and no asthma — the least careful answers, so an unanswered question
+// never makes alerts come earlier than someone asked for.
 export const DEFAULT_ALERT_PERSON: AlertPerson = {
   ageBand: null,
   hasAsthma: false,

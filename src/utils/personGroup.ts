@@ -57,7 +57,7 @@ export const ageGroupOf = (ageBand: AgeBand | null): AgeGroup | null => {
 
 // The age group the app uses for a person: from the age range; without
 // one, the group carried over from an earlier answer (until confirmed);
-// otherwise an adult — a skipped question never makes advice or alerts
+// otherwise an adult — an unanswered question never makes advice or alerts
 // more careful than someone asked for.
 export const ageGroupFor = (person: AlertPerson): AgeGroup =>
   ageGroupOf(person.ageBand) ?? person.assumedAgeGroup ?? 'adult';

@@ -10,11 +10,12 @@ import { useMapSettings } from '../hooks/useMapSettings';
 import { MAP_TYPE_OPTIONS } from '../config/mapLayerConfig';
 import { useLocationPermissionStatus } from '../hooks/useLocationPermissionStatus';
 import { useExposureTrackingSettings } from '../hooks/useExposureTrackingSettings';
-import { ALERTS_SCREEN_COPY } from '../config/alertCopy';
+import { ALERTS_SCREEN_COPY, EXPOSURE_OUTLOOK_PREVIEW_COPY } from '../config/alertCopy';
 import { sendSampleGallery } from '../services/alertCheckService';
 import { runAlertCheckNow } from '../services/alertCheckBus';
 import EnviPreviewScreen from './EnviPreviewScreen';
 import ScenePreviewScreen from './ScenePreviewScreen';
+import ExposureOutlookPreviewScreen from './ExposureOutlookPreviewScreen';
 
 type Props = {
   visible: boolean;
@@ -36,6 +37,7 @@ const AppSettingsScreen = ({ visible, onClose }: Props) => {
   const [checking, setChecking] = React.useState(false);
   const [enviPreviewOpen, setEnviPreviewOpen] = React.useState(false);
   const [scenePreviewOpen, setScenePreviewOpen] = React.useState(false);
+  const [outlookPreviewOpen, setOutlookPreviewOpen] = React.useState(false);
 
   const handleRunCheckNow = async () => {
     setChecking(true);
@@ -188,6 +190,12 @@ const AppSettingsScreen = ({ visible, onClose }: Props) => {
               <TouchableOpacity style={styles.testButton} onPress={() => setScenePreviewOpen(true)}>
                 <Text style={styles.testButtonText}>Preview Cartoon Scene</Text>
               </TouchableOpacity>
+              <View style={styles.divider} />
+              {/* The Exposure tab's "Tomorrow" card in every state and level,
+                  for each kind of person, from sample outlooks. */}
+              <TouchableOpacity style={styles.testButton} onPress={() => setOutlookPreviewOpen(true)}>
+                <Text style={styles.testButtonText}>{EXPOSURE_OUTLOOK_PREVIEW_COPY.button}</Text>
+              </TouchableOpacity>
             </SettingsSection>
           )}
         </ScrollView>
@@ -198,6 +206,12 @@ const AppSettingsScreen = ({ visible, onClose }: Props) => {
       )}
       {__DEV__ && (
         <ScenePreviewScreen visible={scenePreviewOpen} onClose={() => setScenePreviewOpen(false)} />
+      )}
+      {__DEV__ && (
+        <ExposureOutlookPreviewScreen
+          visible={outlookPreviewOpen}
+          onClose={() => setOutlookPreviewOpen(false)}
+        />
       )}
     </Modal>
   );

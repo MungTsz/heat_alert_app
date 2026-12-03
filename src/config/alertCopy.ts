@@ -8,6 +8,7 @@ import {
 import { AllClearMode, NoEventDays } from '../types/settings';
 import { EnviActionId, KnownLocationContext, LocationContextSource } from '../types/envi';
 import { MapLayer } from '../types/mapSettings';
+import { ExposureDayType, ExposureOutlookLevel } from '../types/exposureOutlook';
 
 // Every user-facing word about alerts lives here, so a Traditional Chinese
 // version later is a copy of this file rather than a hunt through logic.
@@ -47,8 +48,6 @@ export const PERSON_QUESTION_COPY = {
       'If several people are here, pick the one who needs the most care, such as a young child or an older adult.',
     asthma: 'Does anyone here have asthma?',
   },
-  // The skip answer, always last; picking it means an adult.
-  preferNotToSay: 'Prefer not to say',
   // Under the choices once a range is picked: the group it gives.
   ageGroupResult: (group: string) => `Advice for: ${group}`,
   // Converted from an earlier answer, until a range is picked or confirmed.
@@ -167,13 +166,13 @@ export const ABOUT_YOU_COPY = {
 
 // The two questions asked on first launch. Who the phone's owner is
 // rarely changes, so they are asked once up front instead of sitting open in
-// the Alerts tab. Each can be skipped: "Prefer not to say" and "No" are the
-// least careful answers.
+// the Alerts tab. The age range must be picked before Continue (there is no
+// skip answer); asthma starts on "No".
 export const ONBOARDING_COPY = {
   eyebrow: 'WELCOME',
   title: 'Alerts that fit you',
   intro:
-    'Heat and air quality affect people differently. Answer two quick questions and we’ll alert you at the right level. Skip any you’d rather not answer.',
+    'Heat and air quality affect people differently. Answer two quick questions and we’ll alert you at the right level.',
   laterHint: 'You can change this any time in Alerts.',
   continue: 'Continue',
   // Shown once instead, to people whose earlier answers had to be
@@ -183,6 +182,8 @@ export const ONBOARDING_COPY = {
   reviewIntro:
     'We now ask just your age range and whether you have asthma. We’ve filled this in from your earlier answers — change anything that isn’t right.',
   reviewContinue: 'Confirm',
+  // Under the disabled Continue / Confirm until an age range is picked.
+  ageRequired: 'Pick your age range to continue.',
 };
 
 // Shown while confirming converted answers whose earlier alert levels were
@@ -784,4 +785,84 @@ export const TIME_COPY = {
 export const PLACE_LIST_COPY = {
   and: ' and ',
   more: (count: number) => `${count} more ${count === 1 ? 'place' : 'places'}`,
+};
+
+// ---- Exposure tab: "Tomorrow" (ExposureTomorrowCard) -----------------------
+// How tomorrow's expected exposure at the person's usual places and hours
+// compares with their own usual. Plain words: "usual" is their own past
+// days, never a health limit. The levels are always written out next to
+// their colour (never colour alone). Needs a public-health review before
+// release, like every advice sentence.
+export const EXPOSURE_OUTLOOK_COPY = {
+  // "Tomorrow, Fri 4 Dec"
+  header: (dateLabel: string) => `Tomorrow, ${dateLabel}`,
+  dateLabel: (weekday: string, day: number, month: string) => `${weekday} ${day} ${month}`,
+  months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  // The label beside each row's range bar.
+  levelLabel: {
+    usual: 'Usual',
+    higher: 'Higher',
+    much_higher: 'Much higher',
+    unavailable: '--',
+  } as Record<ExposureOutlookLevel, string>,
+  // The same levels in a sentence ("Higher than usual").
+  levelPhrase: {
+    usual: 'About the same as usual',
+    higher: 'Higher than usual',
+    much_higher: 'Much higher than usual',
+    unavailable: 'Not available right now',
+  } as Record<ExposureOutlookLevel, string>,
+  // The one-line summary under the header, from the day's highest level.
+  summaryAtTimes: (levelPhrase: string, count: number) =>
+    `${levelPhrase} at ${count} of your usual times`,
+  summaryAllUsual: 'About the same as usual at all your usual times',
+  summaryUnavailable: 'Not available for your usual times right now',
+  // States without rows.
+  computing: 'Working out tomorrow…',
+  slow: 'Taking longer than usual. Pull down to check again.',
+  learning: (daysSeen: number, daysNeeded: number, days: string) =>
+    `Learning your routine: ${daysSeen} of ${daysNeeded} ${days}`,
+  learningNoProgress: 'Learning your routine. Keep tracking for a few more days.',
+  stale: 'Your routine needs updating. Keep tracking for a few days.',
+  unavailable: 'Tomorrow’s outlook is not available right now.',
+  empty: 'Nothing unusual expected at your usual times',
+  // "weekdays" / "weekend days" — for counts ("4 of 6 weekdays").
+  dayTypeDays: { weekday: 'weekdays', weekend: 'weekend days' } as Record<ExposureDayType, string>,
+  dayTypeDaysUnknown: 'days',
+  // Footer.
+  basedOn: {
+    weekday: 'Based on your usual weekdays',
+    weekend: 'Based on your usual weekends',
+  } as Record<ExposureDayType, string>,
+  basedOnUnknown: 'Based on your usual days',
+  forecastNote: 'Forecast — may change.',
+  // "Updated 6:05 pm"
+  updatedAt: (clock: string) => `Updated ${clock}`,
+  // What a screen reader says for one row.
+  rowA11y: (time: string, place: string, level: string) => `${time}, ${place}, ${level}`,
+  // ---- The item sheet (ExposureOutlookItemSheet) ----
+  sheetTitle: (time: string, place: string) => `${time} · ${place}`,
+  sheetRangeMeaning:
+    'The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.',
+  // Numbers already rounded; the same %AR·h unit as "Today's exposure".
+  sheetValues: (low: string, high: string, expected: string) =>
+    `Usually ${low} to ${high} %AR·h here. Tomorrow: about ${expected} %AR·h.`,
+  sheetNoValues: 'There is no forecast for this time yet, so it can’t be compared.',
+  sheetBasedOnDays: (count: number, days: string) => `Based on ${count} past ${days}.`,
+  sheetLeadTime: (hours: number) =>
+    `Forecast made about ${hours} ${hours === 1 ? 'hour' : 'hours'} ahead. Forecasts further ahead change more.`,
+  sheetSensitive:
+    'Children, older adults and people with asthma see warnings one level earlier.',
+  // Shown only when this person's level was moved up.
+  sheetShiftedForYou: (generalLevel: string) =>
+    `This is one level earlier for you: most people see "${generalLevel}" here.`,
+  close: 'Close',
+};
+
+// The development-only "Tomorrow" preview (App settings → testing).
+export const EXPOSURE_OUTLOOK_PREVIEW_COPY = {
+  button: 'Preview Exposure Tomorrow',
+  title: 'Tomorrow preview',
+  banner: 'Sample outlooks — development preview only. Tap a row as you would on the Exposure tab.',
+  back: 'Back',
 };
