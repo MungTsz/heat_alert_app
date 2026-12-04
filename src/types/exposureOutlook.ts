@@ -4,9 +4,9 @@ import { ExposureIo, ExposurePointKind } from './exposure';
 // "Tomorrow" on the Exposure tab: the exposure backend learns each person's
 // usual places and hours from their own tracked days (GET /routine) and
 // compares tomorrow's forecast exposure there with what is usual for them
-// (GET /outlook). The app only adapts the answer and shifts its level for
-// who the person is (utils/exposureOutlookLevel) — the age range and asthma
-// answers never go to the backend.
+// (GET /outlook). The app only adapts the answer and decides, for who the
+// person is, from which level a time is a warning (utils/exposureOutlookLevel)
+// — the age range and asthma answers never go to the backend.
 
 // ---- App shapes (what hooks and components read) ---------------------------
 
@@ -17,9 +17,9 @@ import { ExposureIo, ExposurePointKind } from './exposure';
 export const EXPOSURE_OUTLOOK_STATUSES = ['ready', 'computing', 'learning', 'stale', 'error'] as const;
 export type ExposureOutlookStatus = (typeof EXPOSURE_OUTLOOK_STATUSES)[number];
 
-// The levels that can be ranked, lowest first — the personal shift moves up
-// this list (utils/exposureOutlookLevel). "unavailable" sits outside it: a
-// level with no forecast behind it is never shifted or coloured.
+// The levels that can be ranked, lowest first — a person's warning level
+// is one of them (utils/exposureOutlookLevel). "unavailable" sits outside
+// it: a level with no forecast behind it is never a warning or coloured.
 export const EXPOSURE_OUTLOOK_RANKED_LEVELS = ['usual', 'higher', 'much_higher'] as const;
 export type ExposureOutlookRankedLevel = (typeof EXPOSURE_OUTLOOK_RANKED_LEVELS)[number];
 export type ExposureOutlookLevel = ExposureOutlookRankedLevel | 'unavailable';
@@ -58,8 +58,9 @@ export type ExposureOutlookItem = {
   // How many past days of this day type the usual range is built from.
   usualDays: number | null;
   expected: number | null;
-  // The backend's level for a general adult — shift it per person with
-  // personalOutlookLevel before showing it.
+  // The backend's level: how tomorrow compares with this person's own
+  // usual. Always shown as it is — who the person is only decides from
+  // which level a row is a warning (isOutlookWarning).
   level: ExposureOutlookLevel;
 };
 
@@ -94,6 +95,11 @@ export type ExposureRoutine = {
   progress: ExposureRoutineProgress | null;
   items: ExposureRoutineItem[];
 };
+
+// Whose outlook a card is about: the phone's owner ("your routine") or a
+// family member on the Exposure tab ("Mum’s routine", "Remind Mum: …").
+export type OutlookWho = { kind: 'self' } | { kind: 'family'; name: string };
+export const OUTLOOK_SELF: OutlookWho = { kind: 'self' };
 
 // What useExposureOutlook hands the card: still on the first fetch; no
 // outlook to show (backend not configured, or the call failed — the card's

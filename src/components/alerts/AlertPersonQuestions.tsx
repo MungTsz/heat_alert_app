@@ -19,8 +19,12 @@ type Props = {
   person: AlertPerson;
   onChange: (person: AlertPerson) => void;
   // 'self' asks the phone's owner (About you); 'place' asks about the
-  // person at a place, in the third person.
-  voice: 'self' | 'place';
+  // person at a place, 'family' about a family member on the Exposure tab
+  // — both in the third person.
+  voice: 'self' | 'place' | 'family';
+  // The alert levels the answers give and the Advanced hint — only where
+  // the answers set alert levels (not for a family member's exposure).
+  showAlertLevels?: boolean;
 };
 
 type YesNo = 'yes' | 'no';
@@ -49,7 +53,7 @@ const withAgeBand = (person: AlertPerson, ageBand: AgeBand): AlertPerson => ({
 // plain ages, never a label like "older adult", and the app shows the group
 // it works out, so a wrong pick is easy to spot. Nothing is preselected for
 // the age (the welcome form waits for a pick); "No" is for asthma.
-const AlertPersonQuestions = ({ person, onChange, voice }: Props) => {
+const AlertPersonQuestions = ({ person, onChange, voice, showAlertLevels = true }: Props) => {
   const copy = PERSON_QUESTION_COPY[voice];
   const ageGroup = ageGroupOf(person.ageBand);
 
@@ -88,16 +92,20 @@ const AlertPersonQuestions = ({ person, onChange, voice }: Props) => {
           onChange={answer => onChange({ ...person, hasAsthma: answer === 'yes' })}
         />
       </View>
-      <Text style={styles.hint}>{PERSON_QUESTION_COPY.otherConditionHint}</Text>
+      {showAlertLevels && (
+        <>
+          <Text style={styles.hint}>{PERSON_QUESTION_COPY.otherConditionHint}</Text>
 
-      {/* What the answers add up to, shown as they're given — people start
-          learning the levels before any alert arrives. */}
-      <Text style={styles.result}>
-        {PROFILE_EDITOR_COPY.levelsResult(
-          formatLevelWithRange('heat', personAlertLevelFor(person, 'heat')),
-          formatLevelWithRange('aqhi', personAlertLevelFor(person, 'aqhi')),
-        )}
-      </Text>
+          {/* What the answers add up to, shown as they're given — people start
+              learning the levels before any alert arrives. */}
+          <Text style={styles.result}>
+            {PROFILE_EDITOR_COPY.levelsResult(
+              formatLevelWithRange('heat', personAlertLevelFor(person, 'heat')),
+              formatLevelWithRange('aqhi', personAlertLevelFor(person, 'aqhi')),
+            )}
+          </Text>
+        </>
+      )}
     </View>
   );
 };

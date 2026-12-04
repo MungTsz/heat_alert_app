@@ -18,8 +18,8 @@ export const MAX_CACHED_DAYS = 90;
 type HistoryMap = Record<string, DailyExposureEntry>;
 
 // The live device (DEFAULT_PID) keeps the original unprefixed storage key —
-// no migration needed for existing installs. Named device workspaces
-// (see exposureDeviceService.ts) each get their own key so their history
+// no migration needed for existing installs. Family members (see
+// exposurePeopleService.ts) each get their own key so their history
 // never mixes with the live device's or each other's.
 const historyKeyFor = (deviceId: string): string =>
   deviceId === DEFAULT_PID ? HISTORY_KEY : `${HISTORY_KEY}:${deviceId}`;

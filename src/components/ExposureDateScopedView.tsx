@@ -21,15 +21,15 @@ type Props = {
   onPickDate: (date: string) => void;
   todayKey: string;
   // Only the live self-tracked device has a "today" report still being
-  // polled — pass null/false for a device workspace, which has no live
+  // polled — pass null/false for a family member, who has no live
   // tracking of its own, so today just falls through to the history lookup
   // below like any other date.
   todayReport: ExposureReport | null;
   todayLoading?: boolean;
   formatDateLabel: (dateKey: string) => string;
-  // 'full' (default): the live device's own screen — stats card, map,
-  // chart, and the per-location segment list. 'compact': a device
-  // workspace's detail view — map + chart only, no stats card/segment list.
+  // 'full' (default): stats card, map, chart and the per-location segment
+  // list. 'compact': the Exposure tab's MY DAY — the day's name and total,
+  // map and chart only, no stats card or segment list.
   variant?: 'full' | 'compact';
   // Overrides the "no data yet" empty state below — used by a device
   // workspace to explain that an import is still processing in the
@@ -38,7 +38,7 @@ type Props = {
 };
 
 // The weekly chart + selected-day branching shared by the main Exposure
-// screen (live device) and a device workspace's detail view — extracted so
+// screen's owner (tracked) and each family member (imported) — extracted so
 // both stay in sync rather than duplicating this ternary.
 const ExposureDateScopedView: React.FC<Props> = ({
   history,
@@ -122,7 +122,11 @@ const ExposureDateScopedView: React.FC<Props> = ({
     const title =
       selectedDate === todayKey && todayReport ? "Today's Exposure" : formatDateLabel(selectedDate);
     return variant === 'compact' ? (
-      <ExposureCompactDayView report={report} hourlyChart={hourlyPager} />
+      <ExposureCompactDayView
+        report={report}
+        hourlyChart={hourlyPager}
+        title={formatDateLabel(selectedDate)}
+      />
     ) : (
       <ExposureReportView report={report} title={title} hourlyChart={hourlyPager} />
     );

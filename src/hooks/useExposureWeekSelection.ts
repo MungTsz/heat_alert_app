@@ -12,8 +12,8 @@ type WeekSelection = {
   weekStart: string;
 };
 
-// The week-pager + selected-day state shared by LiveDeviceDetailModal and
-// DeviceDetailModal, so both screens follow the same interaction model:
+// The week-pager + selected-day state of a person's MY DAY on the Exposure
+// tab (ExposurePersonDays), the same interaction model for everyone:
 // - untouched: the last tracked day (and its week) — recomputed as history
 //   loads, rather than freezing whatever was known on the first render;
 // - swiping to another week clears the day, so the map/hourly detail only

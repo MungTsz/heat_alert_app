@@ -4,9 +4,12 @@ import {
   ExposureOutlook,
   ExposureOutlookItem,
   ExposureOutlookState,
+  OUTLOOK_SELF,
+  OutlookWho,
 } from '../types/exposureOutlook';
 import { summarizePerson } from './alertProfile';
-import { outlookCardViewFor, outlookItemDetailFor } from './exposureOutlookView';
+import { EXPOSURE_OUTLOOK_COPY } from '../config/alertCopy';
+import { OutlookRowView, outlookCardViewFor, outlookItemDetailFor } from './exposureOutlookView';
 
 // SAMPLE OUTLOOKS — for the development-only "Tomorrow" preview (App
 // settings → "Preview Exposure Tomorrow") and the snapshot catalogue in
@@ -20,6 +23,8 @@ export type ExposureOutlookSample = {
   // What the sample shows off, for whoever reviews it.
   note: string;
   person: AlertPerson;
+  // Whose card: the owner unless a family member is named.
+  who?: OutlookWho;
   date: string;
   state: ExposureOutlookState;
 };
@@ -33,6 +38,8 @@ const ADULT: AlertPerson = { ageBand: 'adult', hasAsthma: false };
 const ADULT_ASTHMA: AlertPerson = { ageBand: 'adult', hasAsthma: true };
 const CHILD: AlertPerson = { ageBand: 'child', hasAsthma: false };
 const OLDER: AlertPerson = { ageBand: 'older', hasAsthma: false };
+const OLDER_ASTHMA: AlertPerson = { ageBand: 'older', hasAsthma: true };
+const MUM: OutlookWho = { kind: 'family', name: 'Mum' };
 
 const item = (overrides: Partial<ExposureOutlookItem> & Pick<ExposureOutlookItem, 'hour'>): ExposureOutlookItem => ({
   kind: 'stay',
@@ -113,7 +120,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
   {
     key: 'mixed-adult',
     title: 'Every level — adult',
-    note: 'Usual, higher, much higher and unavailable rows; the backend’s levels as they are.',
+    note: 'Usual, higher, much higher and unavailable rows. A general adult is warned from “Much higher” only: one time to watch, the rest folded away.',
     person: ADULT,
     date: DATE,
     state: loaded(outlook({ items: MIXED_ITEMS })),
@@ -121,7 +128,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
   {
     key: 'mixed-older',
     title: 'Every level — older adult',
-    note: 'The same day one level earlier: usual → higher, higher → much higher, much higher stays (the cap), unavailable never moves.',
+    note: 'The same day and the same labels; an older adult is warned one level earlier, from “Higher”: three times to watch.',
     person: OLDER,
     date: DATE,
     state: loaded(outlook({ items: MIXED_ITEMS })),
@@ -129,7 +136,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
   {
     key: 'mixed-child',
     title: 'Every level — child',
-    note: 'Children are shifted like older adults.',
+    note: 'Children are warned one level earlier, like older adults.',
     person: CHILD,
     date: DATE,
     state: loaded(outlook({ items: MIXED_ITEMS })),
@@ -137,7 +144,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
   {
     key: 'mixed-asthma',
     title: 'Every level — adult with asthma',
-    note: 'Asthma shifts an adult one level earlier.',
+    note: 'Asthma warns an adult one level earlier, and every action adds the inhaler.',
     person: ADULT_ASTHMA,
     date: DATE,
     state: loaded(outlook({ items: MIXED_ITEMS })),
@@ -145,7 +152,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
   {
     key: 'all-usual',
     title: 'All as usual',
-    note: 'A calm day for a general adult.',
+    note: 'A calm day for a general adult: “Nothing to watch”.',
     person: ADULT,
     date: DATE,
     state: loaded(
@@ -175,7 +182,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
   {
     key: 'weekend',
     title: 'A weekend day',
-    note: 'Footer says weekends; no computed time sent.',
+    note: 'A “Higher” walk is not a warning for a general adult: calm verdict, the row folded under Other times. Footer says weekend days; no computed time sent.',
     person: ADULT,
     date: WEEKEND_DATE,
     state: loaded(
@@ -198,6 +205,33 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
         ],
       }),
     ),
+  },
+  {
+    key: 'family-mum',
+    title: 'Mum’s day — older adult with asthma',
+    note: 'A family member: the same labels, warned from “Higher”, every action a reminder to pass on, plus the inhaler.',
+    person: OLDER_ASTHMA,
+    who: MUM,
+    date: DATE,
+    state: loaded(outlook({ items: MIXED_ITEMS })),
+  },
+  {
+    key: 'family-stale',
+    title: 'Mum’s days out of date',
+    note: 'A family member’s days only come from imports, so the message asks for her recent days.',
+    person: OLDER,
+    who: MUM,
+    date: DATE,
+    state: loaded(outlook({ status: 'stale' })),
+  },
+  {
+    key: 'family-learning',
+    title: 'Learning Mum’s routine',
+    note: 'Progress said about her days.',
+    person: OLDER,
+    who: MUM,
+    date: DATE,
+    state: loaded(outlook({ status: 'learning', progress: { daysSeen: 2, daysNeeded: 6 } })),
   },
   {
     key: 'empty',
@@ -289,28 +323,32 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
 ];
 
 // One sample in words — what the card and each row's sheet say — for the
-// snapshot catalogue.
+// snapshot catalogue. Folded rows are listed too, marked as such.
 export const describeOutlookSample = (sample: ExposureOutlookSample): string => {
-  const view = outlookCardViewFor(sample.state, sample.person, sample.date);
+  const who = sample.who ?? OUTLOOK_SELF;
+  const view = outlookCardViewFor(sample.state, sample.person, sample.date, who);
   const lines = [
     `## ${sample.key} — ${sample.title}`,
-    `For: ${summarizePerson(sample.person)}`,
+    `For: ${who.kind === 'family' ? `${who.name} (family) · ` : ''}${summarizePerson(sample.person)}`,
     view.header,
   ];
   if (view.kind === 'working') lines.push(`[spinner] ${view.message}`);
   if (view.kind === 'message') lines.push(`(${view.reason}) ${view.message}`);
   if (view.kind === 'rows') {
-    lines.push(`Summary [${view.summaryLevel}]: ${view.summary}`);
+    lines.push(`Verdict [${view.verdict.tone}]: ${view.verdict.title}${view.verdict.detail ? ` — ${view.verdict.detail}` : ''}`);
     const dayType = sample.state.phase === 'loaded' ? sample.state.outlook.dayType : null;
-    view.rows.forEach(row => {
-      const shifted = row.level !== row.item.level ? ` (backend: ${row.item.level})` : '';
-      lines.push(
-        `- ${row.time} · ${row.item.kind} ${row.item.io} · ${row.place} · ${row.levelLabel}${shifted}`,
-      );
-      const detail = outlookItemDetailFor(row, dayType);
+    const describeRow = (row: OutlookRowView) => {
+      lines.push(`- ${row.time} · ${row.item.kind} ${row.item.io} · ${row.place} · ${row.levelLabel}`);
+      if (row.action) lines.push(`    → ${row.action}`);
+      const detail = outlookItemDetailFor(row, dayType, sample.person, who);
       lines.push(`    Sheet: ${detail.title} — ${detail.levelPhrase}`);
       detail.lines.forEach(line => lines.push(`    ${line}`));
-    });
+    };
+    view.warnings.forEach(describeRow);
+    if (view.others.length > 0) {
+      lines.push(`[folded] ${EXPOSURE_OUTLOOK_COPY.otherTimes(view.others.length)}`);
+      view.others.forEach(describeRow);
+    }
   }
   if (view.kind !== 'working') view.footer.forEach(line => lines.push(`Footer: ${line}`));
   return lines.join('\n');

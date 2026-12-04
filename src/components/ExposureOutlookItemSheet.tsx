@@ -15,7 +15,8 @@ import {
   EXPOSURE_OUTLOOK_LEVEL_COLORS,
   EXPOSURE_OUTLOOK_UI,
 } from '../config/exposureOutlookConfig';
-import { ExposureDayType } from '../types/exposureOutlook';
+import { AlertPerson } from '../types/alerts';
+import { ExposureDayType, OUTLOOK_SELF, OutlookWho } from '../types/exposureOutlook';
 import { OutlookRowView, outlookItemDetailFor } from '../utils/exposureOutlookView';
 import ExposureOutlookRangeBar from './ExposureOutlookRangeBar';
 
@@ -23,18 +24,20 @@ type Props = {
   // null = closed, so the sheet can never be open without a row.
   row: OutlookRowView | null;
   dayType: ExposureDayType | null;
+  person: AlertPerson;
+  who?: OutlookWho;
   onClose: () => void;
 };
 
 // One "Tomorrow" row explained: what the range means in plain words, the
 // numbers, how many past days it rests on, how far ahead the forecast was
-// made, and that more sensitive people see warnings one level earlier. A
+// made, its action, and from which level this person is warned. A
 // Modal with onRequestClose, so Android's back closes it first.
-const ExposureOutlookItemSheet: React.FC<Props> = ({ row, dayType, onClose }) => {
+const ExposureOutlookItemSheet: React.FC<Props> = ({ row, dayType, person, who = OUTLOOK_SELF, onClose }) => {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   if (!row) return null;
-  const detail = outlookItemDetailFor(row, dayType);
+  const detail = outlookItemDetailFor(row, dayType, person, who);
   const colors = EXPOSURE_OUTLOOK_LEVEL_COLORS[row.level];
 
   return (

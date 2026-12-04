@@ -1,6 +1,6 @@
 // src/config/exposureOutlookConfig.ts
 import { HazardKind } from '../types/alerts';
-import { ExposureOutlookLevel } from '../types/exposureOutlook';
+import { ExposureOutlookLevel, ExposureOutlookRankedLevel } from '../types/exposureOutlook';
 import { ALERT_UI } from './alertUiConfig';
 
 // The Exposure tab's "Tomorrow" card (ExposureTomorrowCard): polling,
@@ -12,9 +12,16 @@ export const EXPOSURE_OUTLOOK_CONFIG = {
   daysAhead: 1,
   // Exposure is the added health risk of the air breathed (%AR, from
   // PRAISE's AQHI pollutants), so a person's sensitivity to air quality
-  // decides their shift — the same sensitivityOf / SENSITIVITY_LEVEL_OFFSET
-  // the advice and alerts use.
+  // decides how much earlier they are warned — the same sensitivityOf /
+  // SENSITIVITY_LEVEL_OFFSET the advice and alerts use.
   sensitivityHazard: 'aqhi' as HazardKind,
+  // The backend level from which a time is a warning for a general adult.
+  // More sensitive people are warned SENSITIVITY_LEVEL_OFFSET levels
+  // earlier, but never from below minWarnLevel ("usual" is never a
+  // warning). The level label itself is never moved: it always says how
+  // tomorrow compares with the person's own usual.
+  warnFromLevel: 'much_higher' as ExposureOutlookRankedLevel,
+  minWarnLevel: 'higher' as ExposureOutlookRankedLevel,
   // While the backend answers "computing" the hook asks again every
   // pollIntervalMs, at most maxPollAttempts times in all (≈ 2 min), then
   // stops and says it is taking longer — pull to refresh starts it again.
@@ -79,6 +86,14 @@ export const EXPOSURE_OUTLOOK_UI = {
   textColor: '#1C1C1E',
   // The Exposure tab's purple accent (its + button): spinner, Close.
   accentColor: '#8B5CF6',
+  // The verdict box at the top of the card: a warning tint when any time
+  // is to be watched, a calm one when none is, neutral without numbers.
+  verdictBackground: { warn: '#FDECEA', calm: '#EEF6F1', none: '#F2F2F7' },
+  verdictText: { warn: '#8F1D17', calm: '#1F5C3F', none: '#3A3A3C' },
+  verdictRadius: 12,
+  // A warning row's action line.
+  actionBackground: '#F7F7FA',
+  actionRadius: 10,
   // The item sheet's scroll area, as a share of the screen height (the
   // same cap as the alert detail sheet).
   sheetScrollMaxHeightRatio: ALERT_UI.detailScrollMaxHeightRatio,

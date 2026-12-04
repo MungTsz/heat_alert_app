@@ -8,7 +8,11 @@ import {
 import { AllClearMode, NoEventDays } from '../types/settings';
 import { EnviActionId, KnownLocationContext, LocationContextSource } from '../types/envi';
 import { MapLayer } from '../types/mapSettings';
-import { ExposureDayType, ExposureOutlookLevel } from '../types/exposureOutlook';
+import {
+  ExposureDayType,
+  ExposureOutlookLevel,
+  ExposureOutlookRankedLevel,
+} from '../types/exposureOutlook';
 
 // Every user-facing word about alerts lives here, so a Traditional Chinese
 // version later is a copy of this file rather than a hunt through logic.
@@ -41,6 +45,12 @@ export const PERSON_QUESTION_COPY = {
     age: 'How old are you?',
     ageHint: 'Used only to tell children, adults and older adults apart.',
     asthma: 'Do you have asthma?',
+  },
+  // A family member on the Exposure tab.
+  family: {
+    age: 'How old are they?',
+    ageHint: 'Children and older adults are warned earlier.',
+    asthma: 'Do they have asthma?',
   },
   place: {
     age: 'How old is the person here?',
@@ -798,7 +808,8 @@ export const EXPOSURE_OUTLOOK_COPY = {
   header: (dateLabel: string) => `Tomorrow, ${dateLabel}`,
   dateLabel: (weekday: string, day: number, month: string) => `${weekday} ${day} ${month}`,
   months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-  // The label beside each row's range bar.
+  // The label beside each row's range bar — always the backend's own
+  // comparison with the person's usual, never moved for who they are.
   levelLabel: {
     usual: 'Usual',
     higher: 'Higher',
@@ -812,50 +823,100 @@ export const EXPOSURE_OUTLOOK_COPY = {
     much_higher: 'Much higher than usual',
     unavailable: 'Not available right now',
   } as Record<ExposureOutlookLevel, string>,
-  // The one-line summary under the header, from the day's highest level.
-  summaryAtTimes: (levelPhrase: string, count: number) =>
-    `${levelPhrase} at ${count} of your usual times`,
-  summaryAllUsual: 'About the same as usual at all your usual times',
-  summaryUnavailable: 'Not available for your usual times right now',
+  // Whose day the card is about: the owner's ("your") or a family member's
+  // ("Mum’s"). A family member's name is whatever the user typed.
+  yourPossessive: 'your',
+  possessive: (name: string) => `${name}’s`,
+  youAre: 'You are',
+  nameIs: (name: string) => `${name} is`,
+  // The verdict at the top of a ready card: how many times to watch, or
+  // that there is nothing to watch (below this person's warning level).
+  verdictWarn: (count: number) => `${count} ${count === 1 ? 'time' : 'times'} to watch`,
+  // "More polluted air than on your usual weekdays."
+  verdictWarnDetail: (whose: string, days: string) => `More polluted air than on ${whose} usual ${days}.`,
+  verdictCalm: 'Nothing to watch',
+  // "Nothing much higher than your usual."
+  verdictCalmDetail: (compare: string, whose: string) => `Nothing ${compare} ${whose} usual.`,
+  warnCompare: {
+    usual: 'different from',
+    higher: 'higher than',
+    much_higher: 'much higher than',
+  } as Record<ExposureOutlookRankedLevel, string>,
+  verdictNone: 'No forecast for the usual times yet',
+  // The collapsed rows that aren't warnings.
+  otherTimes: (count: number) => `Other times (${count})`,
   // States without rows.
   computing: 'Working out tomorrow…',
   slow: 'Taking longer than usual. Pull down to check again.',
-  learning: (daysSeen: number, daysNeeded: number, days: string) =>
-    `Learning your routine: ${daysSeen} of ${daysNeeded} ${days}`,
-  learningNoProgress: 'Learning your routine. Keep tracking for a few more days.',
-  stale: 'Your routine needs updating. Keep tracking for a few days.',
+  learning: (whose: string, daysSeen: number, daysNeeded: number, days: string) =>
+    `Learning ${whose} routine: ${daysSeen} of ${daysNeeded} ${days}`,
+  // The owner's days come from tracking, a family member's from imports.
+  learningNoProgress: {
+    self: 'Learning your routine. Keep tracking for a few more days.',
+    family: (name: string) => `Learning ${name}’s routine. Import a few more of ${name}’s days.`,
+  },
+  stale: {
+    self: 'Your routine needs updating. Keep tracking for a few days.',
+    family: (name: string) => `${name}’s days are out of date. Import ${name}’s recent days.`,
+  },
   unavailable: 'Tomorrow’s outlook is not available right now.',
-  empty: 'Nothing unusual expected at your usual times',
+  empty: (whose: string) => `Nothing unusual expected at ${whose} usual times`,
   // "weekdays" / "weekend days" — for counts ("4 of 6 weekdays").
   dayTypeDays: { weekday: 'weekdays', weekend: 'weekend days' } as Record<ExposureDayType, string>,
   dayTypeDaysUnknown: 'days',
-  // Footer.
-  basedOn: {
-    weekday: 'Based on your usual weekdays',
-    weekend: 'Based on your usual weekends',
-  } as Record<ExposureDayType, string>,
-  basedOnUnknown: 'Based on your usual days',
+  // Footer: "Based on your usual weekdays".
+  basedOn: (whose: string, days: string) => `Based on ${whose} usual ${days}`,
   forecastNote: 'Forecast — may change.',
   // "Updated 6:05 pm"
   updatedAt: (clock: string) => `Updated ${clock}`,
-  // What a screen reader says for one row.
-  rowA11y: (time: string, place: string, level: string) => `${time}, ${place}, ${level}`,
+  // What a screen reader says for one row (with its action on a warning).
+  rowA11y: (time: string, place: string, level: string, action: string | null) =>
+    `${time}, ${place}, ${level}${action ? `. ${action}` : ''}`,
+  // One action per warning row, by what the person is doing then — said to
+  // the owner, or as a reminder to pass on for a family member. Fits where
+  // the person is (a walk, a ride, a stay indoors). Needs a public-health
+  // review before release, like every advice sentence.
+  action: {
+    walk: {
+      self: 'Take a quieter street, or go by MTR.',
+      family: (name: string) => `Remind ${name} to take a quieter street, or go by MTR.`,
+    },
+    vehicle: {
+      self: 'Keep the windows closed on this trip.',
+      family: (name: string) => `Remind ${name} to keep the windows closed on this trip.`,
+    },
+    mtr: {
+      self: 'Wear a mask on this trip.',
+      family: (name: string) => `Remind ${name} to wear a mask on this trip.`,
+    },
+    outdoorStay: {
+      self: 'Spend less time outdoors at this time.',
+      family: (name: string) => `Remind ${name} to spend less time outdoors at this time.`,
+    },
+    indoorStay: {
+      self: 'Keep the windows closed at this time.',
+      family: (name: string) => `Remind ${name} to keep the windows closed at this time.`,
+    },
+  },
+  // Added after the action for someone with asthma.
+  inhaler: {
+    self: 'Carry your inhaler.',
+    family: (name: string) => `Make sure ${name} has an inhaler with them.`,
+  },
   // ---- The item sheet (ExposureOutlookItemSheet) ----
   sheetTitle: (time: string, place: string) => `${time} · ${place}`,
-  sheetRangeMeaning:
-    'The grey band is your usual range here at this time: on half of your past days like tomorrow, your exposure was inside it. The dot is what the forecast expects tomorrow.',
-  // Numbers already rounded; the same %AR·h unit as "Today's exposure".
+  sheetRangeMeaning: (whose: string) =>
+    `The grey band is ${whose} usual range here at this time: on half of ${whose} past days like tomorrow, the exposure was inside it. The dot is what the forecast expects tomorrow.`,
+  // Numbers already rounded; the same %AR·h unit as the day's total.
   sheetValues: (low: string, high: string, expected: string) =>
     `Usually ${low} to ${high} %AR·h here. Tomorrow: about ${expected} %AR·h.`,
   sheetNoValues: 'There is no forecast for this time yet, so it can’t be compared.',
   sheetBasedOnDays: (count: number, days: string) => `Based on ${count} past ${days}.`,
   sheetLeadTime: (hours: number) =>
     `Forecast made about ${hours} ${hours === 1 ? 'hour' : 'hours'} ahead. Forecasts further ahead change more.`,
-  sheetSensitive:
-    'Children, older adults and people with asthma see warnings one level earlier.',
-  // Shown only when this person's level was moved up.
-  sheetShiftedForYou: (generalLevel: string) =>
-    `This is one level earlier for you: most people see "${generalLevel}" here.`,
+  sheetSensitive: 'Children, older adults and people with asthma are warned one level earlier.',
+  // "Mum is warned from “Higher”."
+  sheetWarnFrom: (subjectIs: string, level: string) => `${subjectIs} warned from “${level}”.`,
   close: 'Close',
 };
 

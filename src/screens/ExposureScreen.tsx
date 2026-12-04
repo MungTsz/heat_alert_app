@@ -1,70 +1,111 @@
 // src/screens/ExposureScreen.tsx
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Footprints, ChevronRight, Plus } from 'lucide-react-native';
+import { Footprints, Plus } from 'lucide-react-native';
 import ImportTrackModal from '../components/ImportTrackModal';
 import ImportProgressBanner from '../components/ImportProgressBanner';
-import DeviceCard from '../components/DeviceCard';
-import DeviceDetailModal from '../components/DeviceDetailModal';
-import LiveDeviceDetailModal from '../components/LiveDeviceDetailModal';
+import ExposureTomorrowCard from '../components/ExposureTomorrowCard';
+import ExposurePersonChips, { ExposurePersonChip } from '../components/ExposurePersonChips';
+import ExposurePersonDays from '../components/ExposurePersonDays';
+import ExposurePersonSheet from '../components/ExposurePersonSheet';
+import ExposureOutlookWatcher, { ExposureOutlookEntry } from '../components/ExposureOutlookWatcher';
 import { useTodayExposure } from '../hooks/useTodayExposure';
 import { useExposureTrackingSettings } from '../hooks/useExposureTrackingSettings';
-import { useExposureHistory } from '../hooks/useExposureHistory';
-import { useExposureDevices } from '../hooks/useExposureDevices';
+import { useExposurePeople } from '../hooks/useExposurePeople';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
-import { usePlaceStays } from '../hooks/usePlaceStays';
-import { useExposureOutlook } from '../hooks/useExposureOutlook';
 import { useNotificationSettings } from '../hooks/useNotificationSettings';
-import ExposureTomorrowCard from '../components/ExposureTomorrowCard';
+import { DEFAULT_ALERT_PERSON } from '../config/alertConfig';
 import { EXPOSURE_OUTLOOK_CONFIG } from '../config/exposureOutlookConfig';
-import { personOf } from '../utils/alertProfile';
-import { addHkDays, toHkDateKey } from '../utils/hkDate';
-import { formatDuration } from '../utils/exposureFormat';
-import { openPlace } from '../services/navigationBus';
 import { EXPOSURE_SCREEN_COPY } from '../config/exposureScreenConfig';
-import { ExposureDevice } from '../types/exposure';
+import { ExposurePerson } from '../types/exposure';
+import { AlertPerson } from '../types/alerts';
+import { ExposureOutlookState, OUTLOOK_SELF, OutlookWho } from '../types/exposureOutlook';
+import { personOf } from '../utils/alertProfile';
+import { outlookWarningCount } from '../utils/exposureOutlookView';
+import { DEFAULT_PID } from '../utils/exposurePid';
+import { addHkDays, toHkDateKey } from '../utils/hkDate';
 
 const ACCENT = '#8B5CF6';
+const LOADING: ExposureOutlookState = { phase: 'loading' };
 
+// The Exposure tab, one page per person: "You" (this phone, tracked) and
+// each family member (imported days). The chips at the top switch person
+// and carry tomorrow's count; the page is that person's Tomorrow card,
+// then MY DAY — the week bar, the selected day, its map and hourly bar.
+// Nothing about devices or data sources: a person's days are one set.
 const ExposureScreen = () => {
-  const { enabled: trackingEnabled, setEnabled: setTrackingEnabled } =
-    useExposureTrackingSettings();
+  const { enabled: trackingEnabled, setEnabled: setTrackingEnabled } = useExposureTrackingSettings();
   const {
     report: todayReport,
     loading: todayLoading,
     refresh: refreshToday,
   } = useTodayExposure(trackingEnabled);
-  const { history, refresh: refreshHistory } = useExposureHistory();
-  const { devices, removeDevice, refresh: refreshDevices } = useExposureDevices();
-  const placeStays = usePlaceStays(trackingEnabled ? todayReport : null);
-
-  // Tomorrow's outlook for the owner (polled only while this tab is open)
-  // and their About you answers, which shift its levels on the phone.
-  const tomorrowKey = useMemo(() => addHkDays(toHkDateKey(), EXPOSURE_OUTLOOK_CONFIG.daysAhead), []);
-  const { state: outlookState, refresh: refreshOutlook } = useExposureOutlook(tomorrowKey);
+  const { people } = useExposurePeople();
   const { settings: notificationSettings } = useNotificationSettings();
   const owner = useMemo(
     () => personOf(notificationSettings.currentLocationProfile),
     [notificationSettings.currentLocationProfile],
   );
 
+  const [selectedPid, setSelectedPid] = useState(DEFAULT_PID);
+  // A removed person falls back to "You".
+  const selected: ExposurePerson | null = people.find(p => p.id === selectedPid) ?? null;
+  const pid = selected?.id ?? DEFAULT_PID;
+  const isYou = selected === null;
+  const name = selected?.name ?? EXPOSURE_SCREEN_COPY.youName;
+  const personOfPid = useCallback(
+    (id: string): AlertPerson =>
+      id === DEFAULT_PID ? owner : people.find(p => p.id === id)?.person ?? DEFAULT_ALERT_PERSON,
+    [owner, people],
+  );
+  const who: OutlookWho = useMemo(
+    () => (selected ? { kind: 'family', name: selected.name } : OUTLOOK_SELF),
+    [selected],
+  );
+
+  // Tomorrow for everyone (each polled only while this tab is open — the
+  // watchers unmount with it), so every chip can carry its count.
+  const tomorrowKey = useMemo(() => addHkDays(toHkDateKey(), EXPOSURE_OUTLOOK_CONFIG.daysAhead), []);
+  const [outlooks, setOutlooks] = useState<Record<string, ExposureOutlookEntry>>({});
+  const outlooksRef = useRef(outlooks);
+  outlooksRef.current = outlooks;
+  const handleOutlook = useCallback((id: string, entry: ExposureOutlookEntry) => {
+    setOutlooks(prev =>
+      prev[id]?.state === entry.state && prev[id]?.refresh === entry.refresh ? prev : { ...prev, [id]: entry },
+    );
+  }, []);
+
+  const chips: ExposurePersonChip[] = useMemo(
+    () =>
+      [{ id: DEFAULT_PID, name: EXPOSURE_SCREEN_COPY.youName }, ...people].map(p => ({
+        id: p.id,
+        name: p.name,
+        toWatch: outlooks[p.id] ? outlookWarningCount(outlooks[p.id].state, personOfPid(p.id)) : 0,
+        editable: p.id !== DEFAULT_PID,
+      })),
+    [people, outlooks, personOfPid],
+  );
+
+  const daysRefreshRef = useRef<(() => Promise<void>) | null>(null);
   const handleRefresh = useCallback(() => {
-    // Not awaited: while the backend is still computing, the outlook keeps
+    // Not awaited: while the backend is still computing, an outlook keeps
     // polling for up to a couple of minutes — the pull spinner shouldn't
     // wait for that; the card shows its own.
-    refreshOutlook();
-    return Promise.all([refreshToday(), refreshHistory(), refreshDevices()]).then(() => {});
-  }, [refreshOutlook, refreshToday, refreshHistory, refreshDevices]);
+    Object.values(outlooksRef.current).forEach(entry => entry.refresh());
+    return Promise.all([refreshToday(), daysRefreshRef.current?.()]).then(() => {});
+  }, [refreshToday]);
   const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
-  const todayKey = useMemo(() => toHkDateKey(), []);
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [liveDetailOpen, setLiveDetailOpen] = useState(false);
-  const [selectedDevice, setSelectedDevice] = useState<ExposureDevice | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  // undefined = closed; null = adding someone new.
+  const [personSheet, setPersonSheet] = useState<ExposurePerson | null | undefined>(undefined);
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      {[DEFAULT_PID, ...people.map(p => p.id)].map(id => (
+        <ExposureOutlookWatcher key={id} pid={id} date={tomorrowKey} onChange={handleOutlook} />
+      ))}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -73,17 +114,35 @@ const ExposureScreen = () => {
       >
         <View style={styles.header}>
           <Text style={styles.headerTitle}>{EXPOSURE_SCREEN_COPY.title}</Text>
-          <TouchableOpacity style={styles.addButton} onPress={() => setAddModalOpen(true)}>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() => setImportOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={EXPOSURE_SCREEN_COPY.importA11y}
+          >
             <Plus size={22} color="#fff" />
           </TouchableOpacity>
         </View>
 
+        <ExposurePersonChips
+          chips={chips}
+          selectedId={pid}
+          onSelect={setSelectedPid}
+          onEdit={id => setPersonSheet(people.find(p => p.id === id) ?? undefined)}
+          onAdd={() => setPersonSheet(null)}
+        />
+
         <ImportProgressBanner />
 
-        <ExposureTomorrowCard state={outlookState} person={owner} date={tomorrowKey} />
+        <ExposureTomorrowCard
+          state={outlooks[pid]?.state ?? LOADING}
+          person={personOfPid(pid)}
+          date={tomorrowKey}
+          who={who}
+        />
 
         <Text style={styles.sectionLabel}>{EXPOSURE_SCREEN_COPY.myDayTitle}</Text>
-        {!trackingEnabled ? (
+        {isYou && !trackingEnabled && (
           // The same switch as App settings (one hook, one stored flag), so
           // the user can start here instead of being sent elsewhere.
           <View style={styles.emptyCard}>
@@ -97,92 +156,34 @@ const ExposureScreen = () => {
               <Text style={styles.startButtonText}>{EXPOSURE_SCREEN_COPY.startTracking}</Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <View style={styles.todayCard}>
-            <TouchableOpacity
-              style={styles.todayRow}
-              onPress={() => setLiveDetailOpen(true)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.todayTextContainer}>
-                <Text style={styles.todayValue}>
-                  {todayReport ? todayReport.totalExposure.toFixed(2) : '—'}
-                </Text>
-                <Text style={styles.todaySubtitle}>
-                  {todayLoading && !todayReport
-                    ? EXPOSURE_SCREEN_COPY.calculating
-                    : EXPOSURE_SCREEN_COPY.todayLabel}
-                </Text>
-              </View>
-              <ChevronRight size={20} color="#8E8E93" />
-            </TouchableOpacity>
-
-            {/* The saved places where today's exposure added up most — a
-                place name leads to that place in Places. */}
-            {placeStays.length > 0 && (
-              <View style={styles.placesBlock}>
-                <Text style={styles.placesHeading}>{EXPOSURE_SCREEN_COPY.placesHeading}</Text>
-                {placeStays.map(stay => (
-                  <TouchableOpacity
-                    key={stay.placeId}
-                    style={styles.placeRow}
-                    onPress={() => openPlace(stay.placeId)}
-                    accessibilityRole="button"
-                  >
-                    <View style={styles.placeText}>
-                      <Text style={styles.placeName} numberOfLines={1}>
-                        {stay.label}
-                      </Text>
-                      <Text style={styles.placeDuration}>{formatDuration(stay.durationMs)}</Text>
-                    </View>
-                    <Text style={styles.placeExposure}>
-                      {EXPOSURE_SCREEN_COPY.placeExposure(stay.exposure)}
-                    </Text>
-                    <ChevronRight size={18} color="#BBB" />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
         )}
-
-        <Text style={styles.sectionLabel}>{EXPOSURE_SCREEN_COPY.importedTitle}</Text>
-        {devices.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>{EXPOSURE_SCREEN_COPY.importedEmpty}</Text>
-          </View>
-        ) : (
-          devices.map(device => (
-            <DeviceCard
-              key={device.id}
-              device={device}
-              onPress={() => setSelectedDevice(device)}
-            />
-          ))
-        )}
+        <ExposurePersonDays
+          key={pid}
+          pid={pid}
+          name={name}
+          isOwner={isYou}
+          trackingOn={trackingEnabled}
+          todayReport={isYou && trackingEnabled ? todayReport : null}
+          todayLoading={isYou && trackingEnabled && todayLoading}
+          refreshRef={daysRefreshRef}
+        />
       </ScrollView>
 
       <ImportTrackModal
-        visible={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
-      />
-      <LiveDeviceDetailModal
-        visible={liveDetailOpen}
-        onClose={() => setLiveDetailOpen(false)}
-        todayKey={todayKey}
-        todayReport={todayReport}
-        todayLoading={todayLoading}
-        history={history}
-        refresh={handleRefresh}
-      />
-      <DeviceDetailModal
-        visible={!!selectedDevice}
-        device={selectedDevice}
-        onClose={() => setSelectedDevice(null)}
-        onDelete={id => {
-          removeDevice(id);
-          setSelectedDevice(null);
+        visible={importOpen}
+        onClose={() => setImportOpen(false)}
+        initialPid={pid}
+        onImported={importedPid => {
+          setSelectedPid(importedPid);
+          outlooksRef.current[importedPid]?.refresh();
         }}
+      />
+      <ExposurePersonSheet
+        visible={personSheet !== undefined}
+        editing={personSheet ?? null}
+        onClose={() => setPersonSheet(undefined)}
+        onSaved={saved => setSelectedPid(saved.id)}
+        onRemoved={() => setSelectedPid(DEFAULT_PID)}
       />
     </SafeAreaView>
   );
@@ -195,7 +196,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 14,
   },
   headerTitle: {
     fontSize: 26,
@@ -235,32 +236,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   startButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  todayCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-  },
-  todayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  todayTextContainer: { flex: 1 },
-  todayValue: { fontSize: 28, fontWeight: '700', color: '#1C1C1E' },
-  todaySubtitle: { fontSize: 12, color: '#8E8E93', marginTop: 4 },
-  placesBlock: {
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E2E2E2',
-  },
-  placesHeading: { fontSize: 12, fontWeight: '700', color: '#8E8E93', marginBottom: 4 },
-  placeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: 8 },
-  placeText: { flex: 1 },
-  placeName: { fontSize: 15, fontWeight: '600', color: '#1C1C1E' },
-  placeDuration: { fontSize: 12, color: '#8E8E93', marginTop: 2 },
-  placeExposure: { fontSize: 15, fontWeight: '700', color: '#1C1C1E' },
 });
 
 export default ExposureScreen;

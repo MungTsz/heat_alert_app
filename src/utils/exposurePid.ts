@@ -1,3 +1,4 @@
-// The live self-tracked device's pid — used wherever no other pid (a named
-// device workspace, an import's throwaway preview pid) applies.
+// The phone owner's pid ("You" on the Exposure tab: this phone's tracking
+// plus anything imported for them) — used wherever no other pid (a family
+// member's, an import's throwaway preview pid) applies.
 export const DEFAULT_PID = 'local-device';

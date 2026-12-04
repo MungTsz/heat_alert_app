@@ -9,14 +9,18 @@ import {
   ExposureOutlookLevel,
   ExposureOutlookState,
   ExposureUsualRange,
+  OUTLOOK_SELF,
+  OutlookWho,
 } from '../types/exposureOutlook';
+import { adviceGroupFor } from './alertProfile';
 import { formatRoadName } from './exposureFormat';
 import { formatHourLabel } from './exposureHourlyBuckets';
 import { toHkTimestamp } from './hkDate';
-import { outlookLevelRank, personalOutlookLevel } from './exposureOutlookLevel';
+import { isOutlookWarning, outlookWarnLevelFor } from './exposureOutlookLevel';
 
 // Everything the "Tomorrow" card and its item sheet say, worked out from
-// the hook's state and the owner's About you answers. Pure, so the samples'
+// the hook's state, the person's answers (the owner's About you, or a
+// family member's) and whose card it is. Pure, so the samples'
 // snapshot (exposureOutlookSamples) catalogues exactly what the screen
 // shows, and the components only lay it out.
 
@@ -29,17 +33,28 @@ export type RangeBarGeometry = { bandStart: number; bandEnd: number; marker: num
 export type OutlookRowView = {
   key: string;
   item: ExposureOutlookItem;
-  // The level this person sees (shifted for who they are).
+  // The backend's level, as it is — how tomorrow compares with the person's
+  // own usual (never moved for who they are).
   level: ExposureOutlookLevel;
+  // Whether this person should watch this time (their warning level, see
+  // isOutlookWarning).
+  warn: boolean;
   time: string;
   place: string;
   levelLabel: string;
   // null for an unavailable row: dashed grey outline and "--", no marker.
   bar: RangeBarGeometry | null;
+  // One thing to do, only on a warning row.
+  action: string | null;
   a11yLabel: string;
 };
 
 export type OutlookMessageReason = 'learning' | 'stale' | 'unavailable' | 'empty' | 'slow';
+
+// warn: at least one time to watch; calm: numbers, but nothing to watch;
+// none: no time has numbers.
+export type OutlookVerdictTone = 'warn' | 'calm' | 'none';
+export type OutlookVerdict = { tone: OutlookVerdictTone; title: string; detail: string | null };
 
 export type OutlookCardView =
   | { kind: 'working'; header: string; message: string }
@@ -47,10 +62,11 @@ export type OutlookCardView =
   | {
       kind: 'rows';
       header: string;
-      summary: string;
-      // The day's highest personal level — colours the summary's dot.
-      summaryLevel: ExposureOutlookLevel;
-      rows: OutlookRowView[];
+      verdict: OutlookVerdict;
+      // The times to watch, in time order, each with its action — shown.
+      warnings: OutlookRowView[];
+      // Every other time, in time order — collapsed under "Other times".
+      others: OutlookRowView[];
       footer: string[];
     };
 
@@ -94,51 +110,108 @@ export const outlookPlaceText = (item: ExposureOutlookItem): string =>
 const daysWord = (dayType: ExposureDayType | null): string =>
   dayType ? EXPOSURE_OUTLOOK_COPY.dayTypeDays[dayType] : EXPOSURE_OUTLOOK_COPY.dayTypeDaysUnknown;
 
-const footerFor = (dayType: ExposureDayType | null, computedAtMs: number | null): string[] => [
-  dayType ? EXPOSURE_OUTLOOK_COPY.basedOn[dayType] : EXPOSURE_OUTLOOK_COPY.basedOnUnknown,
+// "your" / "Mum’s".
+const whoseOf = (who: OutlookWho): string =>
+  who.kind === 'self' ? EXPOSURE_OUTLOOK_COPY.yourPossessive : EXPOSURE_OUTLOOK_COPY.possessive(who.name);
+
+// "You are" / "Mum is".
+const subjectIsOf = (who: OutlookWho): string =>
+  who.kind === 'self' ? EXPOSURE_OUTLOOK_COPY.youAre : EXPOSURE_OUTLOOK_COPY.nameIs(who.name);
+
+// The owner's sentence, or the reminder to pass on to a family member.
+const voiced = (
+  sentence: { self: string; family: (name: string) => string },
+  who: OutlookWho,
+): string => (who.kind === 'self' ? sentence.self : sentence.family(who.name));
+
+const footerFor = (
+  dayType: ExposureDayType | null,
+  computedAtMs: number | null,
+  who: OutlookWho,
+): string[] => [
+  EXPOSURE_OUTLOOK_COPY.basedOn(whoseOf(who), daysWord(dayType)),
   EXPOSURE_OUTLOOK_COPY.forecastNote,
   ...(computedAtMs !== null
     ? [EXPOSURE_OUTLOOK_COPY.updatedAt(formatHkClockMinutes(computedAtMs))]
     : []),
 ];
 
-export const outlookRowViewFor = (item: ExposureOutlookItem, person: AlertPerson): OutlookRowView => {
-  const level = personalOutlookLevel(item.level, person);
+// Which action fits what the person is doing at that time: a walk, a ride
+// on the road or the MTR, a stay outdoors, or a stay indoors.
+export type OutlookActionKey = keyof typeof EXPOSURE_OUTLOOK_COPY.action;
+export const outlookActionKeyFor = (item: ExposureOutlookItem): OutlookActionKey => {
+  switch (item.io) {
+    case 'Outdoor':
+      return item.kind === 'route' ? 'walk' : 'outdoorStay';
+    case 'Vehicle':
+      return 'vehicle';
+    case 'MTR':
+      return 'mtr';
+    default:
+      return 'indoorStay';
+  }
+};
+
+// The action for a warning row, with the inhaler reminder for someone
+// whose air-quality advice is asthma's (the same adviceGroupFor as alerts).
+export const outlookActionFor = (item: ExposureOutlookItem, person: AlertPerson, who: OutlookWho): string => {
+  const sentences = [voiced(EXPOSURE_OUTLOOK_COPY.action[outlookActionKeyFor(item)], who)];
+  if (adviceGroupFor(person, EXPOSURE_OUTLOOK_CONFIG.sensitivityHazard) === 'asthma') {
+    sentences.push(voiced(EXPOSURE_OUTLOOK_COPY.inhaler, who));
+  }
+  return sentences.join(' ');
+};
+
+export const outlookRowViewFor = (
+  item: ExposureOutlookItem,
+  person: AlertPerson,
+  who: OutlookWho = OUTLOOK_SELF,
+): OutlookRowView => {
+  const level = item.level;
+  const warn = isOutlookWarning(level, person);
   const time = formatHourLabel(item.hour);
   const place = outlookPlaceText(item);
-  const levelLabel = EXPOSURE_OUTLOOK_COPY.levelLabel[level];
+  const action = warn ? outlookActionFor(item, person, who) : null;
   return {
     key: `${item.hour}-${item.kind}-${item.io}-${place}`,
     item,
     level,
+    warn,
     time,
     place,
-    levelLabel,
+    levelLabel: EXPOSURE_OUTLOOK_COPY.levelLabel[level],
     bar: level === 'unavailable' ? null : rangeBarGeometryFor(item.usual, item.expected),
-    a11yLabel: EXPOSURE_OUTLOOK_COPY.rowA11y(time, place, EXPOSURE_OUTLOOK_COPY.levelPhrase[level]),
+    action,
+    a11yLabel: EXPOSURE_OUTLOOK_COPY.rowA11y(time, place, EXPOSURE_OUTLOOK_COPY.levelPhrase[level], action),
   };
 };
 
-// The header's one line, from the day's highest personal level: how many
-// of the usual times reach it ("Higher than usual at 2 of your usual
-// times"); a calm line when every time is as usual.
-export const outlookSummaryFor = (
+// The verdict box: how many times to watch, else that nothing reaches this
+// person's warning level, else that no time has a forecast.
+export const outlookVerdictFor = (
   rows: OutlookRowView[],
-): { summary: string; summaryLevel: ExposureOutlookLevel } => {
-  const highest = rows.reduce<ExposureOutlookLevel>(
-    (top, row) => (outlookLevelRank(row.level) > outlookLevelRank(top) ? row.level : top),
-    'unavailable',
-  );
-  if (highest === 'unavailable') {
-    return { summary: EXPOSURE_OUTLOOK_COPY.summaryUnavailable, summaryLevel: highest };
+  person: AlertPerson,
+  who: OutlookWho,
+  dayType: ExposureDayType | null,
+): OutlookVerdict => {
+  const warnings = rows.filter(row => row.warn).length;
+  if (warnings > 0) {
+    return {
+      tone: 'warn',
+      title: EXPOSURE_OUTLOOK_COPY.verdictWarn(warnings),
+      detail: EXPOSURE_OUTLOOK_COPY.verdictWarnDetail(whoseOf(who), daysWord(dayType)),
+    };
   }
-  if (highest === 'usual') {
-    return { summary: EXPOSURE_OUTLOOK_COPY.summaryAllUsual, summaryLevel: highest };
+  if (rows.every(row => row.level === 'unavailable')) {
+    return { tone: 'none', title: EXPOSURE_OUTLOOK_COPY.verdictNone, detail: null };
   }
-  const count = rows.filter(row => row.level === highest).length;
   return {
-    summary: EXPOSURE_OUTLOOK_COPY.summaryAtTimes(EXPOSURE_OUTLOOK_COPY.levelPhrase[highest], count),
-    summaryLevel: highest,
+    tone: 'calm',
+    title: EXPOSURE_OUTLOOK_COPY.verdictCalm,
+    detail: EXPOSURE_OUTLOOK_COPY.verdictCalmDetail(
+      EXPOSURE_OUTLOOK_COPY.warnCompare[outlookWarnLevelFor(person)],
+      whoseOf(who),
+    ),
   };
 };
 
@@ -146,6 +219,7 @@ export const outlookCardViewFor = (
   state: ExposureOutlookState,
   person: AlertPerson,
   date: string,
+  who: OutlookWho = OUTLOOK_SELF,
 ): OutlookCardView => {
   const header = EXPOSURE_OUTLOOK_COPY.header(formatOutlookDate(date));
   const message = (reason: OutlookMessageReason, text: string, footer: string[] = []): OutlookCardView => ({
@@ -172,43 +246,62 @@ export const outlookCardViewFor = (
         'learning',
         outlook.progress
           ? EXPOSURE_OUTLOOK_COPY.learning(
+              whoseOf(who),
               outlook.progress.daysSeen,
               outlook.progress.daysNeeded,
               daysWord(outlook.dayType),
             )
-          : EXPOSURE_OUTLOOK_COPY.learningNoProgress,
+          : voiced(EXPOSURE_OUTLOOK_COPY.learningNoProgress, who),
       );
     case 'stale':
-      return message('stale', EXPOSURE_OUTLOOK_COPY.stale);
+      return message('stale', voiced(EXPOSURE_OUTLOOK_COPY.stale, who));
     case 'error':
       return message('unavailable', EXPOSURE_OUTLOOK_COPY.unavailable);
     case 'ready': {
-      const footer = footerFor(outlook.dayType, outlook.computedAtMs);
-      if (outlook.items.length === 0) return message('empty', EXPOSURE_OUTLOOK_COPY.empty, footer);
-      const rows = outlook.items.map(item => outlookRowViewFor(item, person));
-      return { kind: 'rows', header, ...outlookSummaryFor(rows), rows, footer };
+      const footer = footerFor(outlook.dayType, outlook.computedAtMs, who);
+      if (outlook.items.length === 0) {
+        return message('empty', EXPOSURE_OUTLOOK_COPY.empty(whoseOf(who)), footer);
+      }
+      const rows = outlook.items.map(item => outlookRowViewFor(item, person, who));
+      return {
+        kind: 'rows',
+        header,
+        verdict: outlookVerdictFor(rows, person, who, outlook.dayType),
+        warnings: rows.filter(row => row.warn),
+        others: rows.filter(row => !row.warn),
+        footer,
+      };
     }
   }
 };
+
+// How many times this person should watch tomorrow — the badge on their
+// chip on the Exposure tab. 0 until a ready outlook is in.
+export const outlookWarningCount = (state: ExposureOutlookState, person: AlertPerson): number =>
+  state.phase === 'loaded' && state.outlook.status === 'ready'
+    ? state.outlook.items.filter(item => isOutlookWarning(item.level, person)).length
+    : 0;
 
 export type OutlookItemDetail = { title: string; levelPhrase: string; lines: string[] };
 
 const formatValue = (value: number): string => value.toFixed(EXPOSURE_OUTLOOK_CONFIG.valueDecimals);
 
 // The item sheet's words: what the range means, the numbers, how many past
-// days it rests on, how far ahead the forecast was made, and that more
-// sensitive people see warnings one level earlier (and whether this
-// person's level was moved).
+// days it rests on, how far ahead the forecast was made, the action on a
+// warning, and from which level this person is warned.
 export const outlookItemDetailFor = (
   row: OutlookRowView,
   dayType: ExposureDayType | null,
+  person: AlertPerson,
+  who: OutlookWho = OUTLOOK_SELF,
 ): OutlookItemDetail => {
   const { item, level } = row;
   const lines: string[] = [];
+  if (row.action) lines.push(row.action);
   // The band and dot are only explained where they are drawn.
   if (level !== 'unavailable' && item.usual && item.expected !== null) {
     lines.push(
-      EXPOSURE_OUTLOOK_COPY.sheetRangeMeaning,
+      EXPOSURE_OUTLOOK_COPY.sheetRangeMeaning(whoseOf(who)),
       EXPOSURE_OUTLOOK_COPY.sheetValues(
         formatValue(item.usual.p25),
         formatValue(item.usual.p75),
@@ -224,10 +317,13 @@ export const outlookItemDetailFor = (
   if (item.leadHours !== null) {
     lines.push(EXPOSURE_OUTLOOK_COPY.sheetLeadTime(Math.round(item.leadHours)));
   }
-  lines.push(EXPOSURE_OUTLOOK_COPY.sheetSensitive);
-  if (level !== item.level) {
-    lines.push(EXPOSURE_OUTLOOK_COPY.sheetShiftedForYou(EXPOSURE_OUTLOOK_COPY.levelLabel[item.level]));
-  }
+  lines.push(
+    EXPOSURE_OUTLOOK_COPY.sheetSensitive,
+    EXPOSURE_OUTLOOK_COPY.sheetWarnFrom(
+      subjectIsOf(who),
+      EXPOSURE_OUTLOOK_COPY.levelLabel[outlookWarnLevelFor(person)],
+    ),
+  );
   return {
     title: EXPOSURE_OUTLOOK_COPY.sheetTitle(row.time, row.place),
     levelPhrase: EXPOSURE_OUTLOOK_COPY.levelPhrase[level],

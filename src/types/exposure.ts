@@ -1,4 +1,5 @@
 // src/types/exposure.ts
+import type { AlertPerson } from './alerts';
 
 // A GeoJSON Point feature as exported by phone/watch GPS logging apps —
 // properties.time as ISO8601, geometry.coordinates as [lng, lat],
@@ -210,12 +211,18 @@ export type ExposureTripLeg = {
   reason?: string;
 };
 
-// A named workspace for imported data tagged with its own pid — distinct
-// from the live self-tracked device (DEFAULT_PID in utils/exposurePid.ts) —
-// so a track imported from someone else's device/id can be browsed by date
-// the same way the live device's history is, without mixing into it.
-export type ExposureDevice = {
-  id: string;
+// Someone besides the phone's owner whose exposure the user follows (Mum,
+// Dad, …), each with their own pid so the backend learns their own routine
+// and Tomorrow compares with their own usual. Their days only arrive by
+// import; every import for them is merged into one set of days (a newer
+// upload replaces the hours it covers, on the backend). The owner ("You")
+// is not stored here: they are DEFAULT_PID with the About you answers.
+export type ExposurePerson = {
+  id: string; // the pid
   name: string;
   createdAt: number;
+  // Age range and asthma — decide from which level their Tomorrow warns.
+  // Absent on people converted from the earlier "devices", read as
+  // DEFAULT_ALERT_PERSON until their details are filled in.
+  person?: AlertPerson;
 };

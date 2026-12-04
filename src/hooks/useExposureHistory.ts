@@ -8,8 +8,8 @@ import {
 } from '../services/exposureHistoryService';
 import { DEFAULT_PID } from '../utils/exposurePid';
 
-// deviceId defaults to the live self-tracked device — pass a named device's
-// id (see useExposureDevices.ts) to browse that device's history instead.
+// deviceId defaults to the owner's pid (this phone) — pass a family
+// member's pid (see useExposurePeople.ts) to browse their days instead.
 export const useExposureHistory = (deviceId: string = DEFAULT_PID) => {
   const [history, setHistory] = useState<DailyExposureEntry[]>([]);
   const [loading, setLoading] = useState(true);

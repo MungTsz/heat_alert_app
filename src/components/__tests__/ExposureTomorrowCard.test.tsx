@@ -30,17 +30,38 @@ const textsOf = (renderer: ReactTestRenderer.ReactTestRenderer): string[] =>
     .findAllByType(Text)
     .map(t => [].concat(t.props.children).join(''));
 
+const cardFor = (sample: (typeof EXPOSURE_OUTLOOK_SAMPLES)[number]) => (
+  <ExposureTomorrowCard state={sample.state} person={sample.person} date={sample.date} who={sample.who} />
+);
+
+// Opens "Other times" when the card has it.
+const unfold = (renderer: ReactTestRenderer.ReactTestRenderer) => {
+  const toggle = renderer.root.findAll(
+    n => n.props.accessibilityState && 'expanded' in n.props.accessibilityState && typeof n.props.onPress === 'function',
+  )[0];
+  if (toggle) ReactTestRenderer.act(() => toggle.props.onPress());
+};
+
 describe('ExposureTomorrowCard', () => {
   it.each(EXPOSURE_OUTLOOK_SAMPLES.map(s => [s.key, s] as const))('renders %s', (_key, sample) => {
-    const renderer = render(
-      <ExposureTomorrowCard state={sample.state} person={sample.person} date={sample.date} />,
-    );
+    const renderer = render(cardFor(sample));
     const texts = textsOf(renderer);
-    const view = outlookCardViewFor(sample.state, sample.person, sample.date);
+    const view = outlookCardViewFor(sample.state, sample.person, sample.date, sample.who);
     expect(texts).toContain(view.header);
     if (view.kind === 'rows') {
-      expect(texts).toContain(view.summary);
-      view.rows.forEach(row => expect(texts).toContain(row.place));
+      expect(texts).toContain(view.verdict.title);
+      view.warnings.forEach(row => {
+        expect(texts).toContain(row.place);
+        expect(texts).toContain(row.action);
+      });
+      // The other times stay folded until asked for.
+      view.others.forEach(row => expect(texts).not.toContain(row.action ?? `never-${row.key}`));
+      if (view.others.length > 0) {
+        expect(texts).toContain(EXPOSURE_OUTLOOK_COPY.otherTimes(view.others.length));
+        unfold(renderer);
+        const unfolded = textsOf(renderer);
+        view.others.forEach(row => expect(unfolded).toContain(row.place));
+      }
     } else {
       expect(texts).toContain(view.message);
     }
@@ -49,9 +70,8 @@ describe('ExposureTomorrowCard', () => {
 
   it('puts a text label beside every coloured marker and every dashed bar', () => {
     EXPOSURE_OUTLOOK_SAMPLES.forEach(sample => {
-      const renderer = render(
-        <ExposureTomorrowCard state={sample.state} person={sample.person} date={sample.date} />,
-      );
+      const renderer = render(cardFor(sample));
+      unfold(renderer);
       const markers = renderer.root.findAll(
         n => typeof n.props.testID === 'string' && n.props.testID.startsWith('outlook-marker-') && typeof n.type === 'string',
       );
@@ -78,9 +98,7 @@ describe('ExposureTomorrowCard', () => {
 
   it('opens a row’s sheet as a Modal that Android back can close', () => {
     const sample = EXPOSURE_OUTLOOK_SAMPLES.find(s => s.key === 'mixed-older')!;
-    const renderer = render(
-      <ExposureTomorrowCard state={sample.state} person={sample.person} date={sample.date} />,
-    );
+    const renderer = render(cardFor(sample));
     const rows = renderer.root.findAll(
       n => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && !!n.props.accessibilityLabel,
     );

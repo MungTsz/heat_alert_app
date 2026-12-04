@@ -1,5 +1,5 @@
 // src/components/ImportTrackModal.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -27,7 +27,15 @@ import {
 } from '../utils/gpsTrackParser';
 import { exposureDataProvider } from '../data/exposure';
 import { useImportHistory } from '../hooks/useImportHistory';
-import { useExposureDevices } from '../hooks/useExposureDevices';
+import { useExposurePeople } from '../hooks/useExposurePeople';
+import { getImportLabels, rememberImportLabel } from '../services/exposurePeopleService';
+import { DEFAULT_PID } from '../utils/exposurePid';
+import {
+  EXPOSURE_IMPORT_COPY,
+  EXPOSURE_PEOPLE_CONFIG,
+  EXPOSURE_SCREEN_COPY,
+} from '../config/exposureScreenConfig';
+import ExposurePersonSheet from './ExposurePersonSheet';
 import { refreshHistoryCache } from '../services/exposureHistoryService';
 import { setImportJobStatus, clearImportJobStatus } from '../services/importJobStatusService';
 import {
@@ -42,20 +50,20 @@ import ExposureDaySwitcher from './ExposureDaySwitcher';
 type Props = {
   visible: boolean;
   onClose: () => void;
-  // When set, this modal is opened from a specific device workspace's own
-  // page (see DeviceDetailModal) — the device-target chip row is hidden and
-  // every import goes straight to that device, no picking/creating needed.
-  lockedDeviceId?: string;
+  // Whose days the import starts on — the person showing on the tab.
+  initialPid?: string;
+  // A finished import into someone's days (not "just have a look").
+  onImported?: (pid: string) => void;
 };
 
 const MAX_FILES = EXPOSURE_API_CONFIG.maxFilesPerImport;
-// Sentinel meaning "preview only, don't attach to a device workspace" — the
+// Sentinel meaning "just have a look, don't add to anyone's days" — the
 // ETL backend always persists whatever's ingested under a pid (there's no
 // ephemeral/no-save mode), so this path generates a one-off throwaway pid
 // per import instead of skipping the network call. It's logged in the flat
 // import history (see useImportHistory) since it's the only way to revisit
-// it later, unlike a device import which stays browsable via its own
-// device workspace.
+// it later, unlike an import into a person's days, which stays on their
+// page.
 const INSTANT_TARGET = '__instant__';
 
 const makePreviewPid = (): string =>
@@ -86,24 +94,66 @@ type ImportItem = {
 
 type Phase = 'select' | 'importing' | 'complete';
 
-const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId }) => {
+// Imports GPS tracks into one person's days — "You" (this phone's own pid,
+// so the days merge with tracking) or a family member (their own pid).
+// Whatever a file came from, it joins that person's days: where it covers
+// hours already there, the backend replaces them (newest upload wins). An
+// optional label of the user's own ("Garmin") is only kept as a record.
+const ImportTrackModal: React.FC<Props> = ({ visible, onClose, initialPid, onImported }) => {
   const insets = useSafeAreaInsets();
   const { addImport } = useImportHistory();
-  const { devices, createDevice } = useExposureDevices();
+  const { people } = useExposurePeople();
   const [url, setUrl] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [pendingSources, setPendingSources] = useState<PendingSource[]>([]);
   const [items, setItems] = useState<ImportItem[]>([]);
   const [phase, setPhase] = useState<Phase>('select');
-  const [targetDeviceId, setTargetDeviceId] = useState<string>(
-    lockedDeviceId ?? INSTANT_TARGET,
-  );
-  const [creatingDevice, setCreatingDevice] = useState(false);
-  const [newDeviceName, setNewDeviceName] = useState('');
+  const [targetPid, setTargetPid] = useState<string>(initialPid ?? DEFAULT_PID);
+  const [addingPerson, setAddingPerson] = useState(false);
+  const [labels, setLabels] = useState<string[]>([]);
+  const [label, setLabel] = useState<string | null>(null);
+  const [addingLabel, setAddingLabel] = useState(false);
+  const [newLabel, setNewLabel] = useState('');
+  const isInstantTarget = targetPid === INSTANT_TARGET;
 
-  const lockedDevice = lockedDeviceId
-    ? devices.find(d => d.id === lockedDeviceId)
-    : undefined;
+  // Each opening starts on the person showing on the tab.
+  useEffect(() => {
+    if (visible) setTargetPid(initialPid ?? DEFAULT_PID);
+  }, [visible, initialPid]);
+
+  // The labels this person's imports had before, the latest picked again.
+  useEffect(() => {
+    let cancelled = false;
+    setAddingLabel(false);
+    setNewLabel('');
+    if (targetPid === INSTANT_TARGET) {
+      setLabels([]);
+      setLabel(null);
+      return;
+    }
+    getImportLabels(targetPid).then(stored => {
+      if (cancelled) return;
+      setLabels(stored);
+      setLabel(stored[0] ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetPid]);
+
+  const nameOf = (pid: string): string =>
+    pid === DEFAULT_PID
+      ? EXPOSURE_SCREEN_COPY.youName
+      : people.find(p => p.id === pid)?.name ?? EXPOSURE_SCREEN_COPY.youName;
+
+  const handleAddLabel = () => {
+    const clean = newLabel.trim();
+    if (!clean) return;
+    setLabels(prev => [clean, ...prev.filter(l => l.toLowerCase() !== clean.toLowerCase())]);
+    setLabel(clean);
+    setNewLabel('');
+    setAddingLabel(false);
+  };
 
   const total = items.length;
   const doneCount = items.filter(item => item.status === 'done').length;
@@ -122,15 +172,6 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
 
   const updateItem = (id: string, patch: Partial<ImportItem>) =>
     setItems(prev => prev.map(item => (item.id === id ? { ...item, ...patch } : item)));
-
-  const handleCreateDevice = async () => {
-    const name = newDeviceName.trim();
-    if (!name) return;
-    const device = await createDevice(name);
-    setTargetDeviceId(device.id);
-    setNewDeviceName('');
-    setCreatingDevice(false);
-  };
 
   // Returns the user-facing error for this file (undefined on success) so
   // the caller can also forward it to the Exposure tab's progress banner.
@@ -166,8 +207,8 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
       return error;
     }
     updateItem(id, { status: 'calculating' });
-    const isInstant = targetDeviceId === INSTANT_TARGET;
-    const pid = isInstant ? makePreviewPid() : targetDeviceId;
+    const isInstant = targetPid === INSTANT_TARGET;
+    const pid = isInstant ? makePreviewPid() : targetPid;
     try {
       const { processedRows } = isGpx
         ? await exposureDataProvider.ingestGpx(pid, text)
@@ -180,13 +221,13 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
         processedRowCount: processedRows,
       });
       if (isInstant) {
-        // Not tied to any device workspace, so the import log is the only
+        // Not added to anyone's days, so the import log is the only
         // way to revisit it later — stores the throwaway pid, not the
         // report itself, since the backend is now the source of truth.
         await addImport(sourceLabel, pid);
       }
-      // Device imports re-cache their history once after the whole batch
-      // (see handleConfirmImport), not per file — files now run in parallel.
+      // A person's days are re-cached once after the whole batch (see
+      // handleConfirmImport), not per file — files run in parallel.
       return undefined;
     } catch (err) {
       // ExposureApiError messages are already user-facing (413 too large,
@@ -241,7 +282,7 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
   const handleConfirmImport = async () => {
     if (pendingSources.length === 0) return;
     const sources = pendingSources;
-    const isInstant = targetDeviceId === INSTANT_TARGET;
+    const isInstant = targetPid === INSTANT_TARGET;
     const jobId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const startedAt = Date.now();
     const newItems: ImportItem[] = sources.map(source => ({
@@ -253,16 +294,13 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
     setItems(newItems);
     setPendingSources([]);
     setPhase('importing');
-    const targetLabel = isInstant
-      ? 'Preview'
-      : devices.find(d => d.id === targetDeviceId)?.name ?? 'device';
+    const targetLabel = isInstant ? EXPOSURE_IMPORT_COPY.previewTarget : nameOf(targetPid);
     startImportProgress(jobId, targetLabel, sources.length);
 
-    // Preview-only imports have no persistent device page to check back on,
-    // so there's no job status worth persisting for them — only named
-    // devices get one.
+    // A look-only import has no page to check back on, so there's no job
+    // status worth persisting for it — only a person's days get one.
     if (!isInstant) {
-      await setImportJobStatus(targetDeviceId, {
+      await setImportJobStatus(targetPid, {
         jobId,
         total: sources.length,
         completed: 0,
@@ -294,7 +332,7 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
         completed += 1;
         if (!fileError) succeeded += 1;
         if (!isInstant) {
-          await setImportJobStatus(targetDeviceId, {
+          await setImportJobStatus(targetPid, {
             jobId,
             total: sources.length,
             completed,
@@ -306,11 +344,15 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
     );
 
     if (!isInstant) {
-      // Fed into this device workspace's own browsable per-day history — the
-      // backend accumulates every file under this pid, so one re-cache after
-      // the batch picks them all up (per-file refreshes would race).
-      if (succeeded > 0) await refreshHistoryCache(targetDeviceId);
-      await clearImportJobStatus(targetDeviceId, jobId);
+      // Fed into this person's days — the backend accumulates every file
+      // under their pid, so one re-cache after the batch picks them all up
+      // (per-file refreshes would race).
+      if (succeeded > 0) {
+        await refreshHistoryCache(targetPid);
+        if (label) await rememberImportLabel(targetPid, label);
+        onImported?.(targetPid);
+      }
+      await clearImportJobStatus(targetPid, jobId);
     }
     finishImportProgress(jobId);
     setPhase('complete');
@@ -329,14 +371,12 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
     setPendingSources([]);
     setLocalError(null);
     setUrl('');
-    setCreatingDevice(false);
-    setNewDeviceName('');
     setPhase('select');
   };
 
   const handleFullReset = () => {
     handleImportMore();
-    setTargetDeviceId(lockedDeviceId ?? INSTANT_TARGET);
+    setTargetPid(initialPid ?? DEFAULT_PID);
   };
 
   const handleClose = () => {
@@ -350,9 +390,7 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>
-            {lockedDevice ? `Import to ${lockedDevice.name}` : 'Import a Track'}
-          </Text>
+          <Text style={styles.headerTitle}>{EXPOSURE_SCREEN_COPY.importA11y}</Text>
           <TouchableOpacity onPress={handleClose} hitSlop={10}>
             <X size={22} color="#333" />
           </TouchableOpacity>
@@ -361,81 +399,109 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
         <ScrollView contentContainerStyle={styles.content}>
           {phase === 'select' && (
             <>
-              {!lockedDeviceId && (
-                <>
-                  <Text style={styles.sectionLabel}>IMPORT TO</Text>
-                  <View style={styles.deviceChipRow}>
+              <Text style={styles.sectionLabel}>{EXPOSURE_IMPORT_COPY.whoseTitle}</Text>
+              <View style={styles.deviceChipRow} accessibilityRole="radiogroup">
+                {[{ id: DEFAULT_PID, name: EXPOSURE_SCREEN_COPY.youName }, ...people].map(p => {
+                  const active = targetPid === p.id;
+                  return (
                     <TouchableOpacity
-                      style={[
-                        styles.deviceChip,
-                        targetDeviceId === INSTANT_TARGET && styles.deviceChipActive,
-                      ]}
-                      onPress={() => setTargetDeviceId(INSTANT_TARGET)}
+                      key={p.id}
+                      style={[styles.deviceChip, active && styles.deviceChipActive]}
+                      onPress={() => setTargetPid(p.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
                     >
                       <Text
-                        style={[
-                          styles.deviceChipText,
-                          targetDeviceId === INSTANT_TARGET && styles.deviceChipTextActive,
-                        ]}
+                        style={[styles.deviceChipText, active && styles.deviceChipTextActive]}
+                        numberOfLines={1}
                       >
-                        Preview only
+                        {p.name}
                       </Text>
                     </TouchableOpacity>
-                    {devices.map(device => (
-                      <TouchableOpacity
-                        key={device.id}
-                        style={[styles.deviceChip, targetDeviceId === device.id && styles.deviceChipActive]}
-                        onPress={() => setTargetDeviceId(device.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.deviceChipText,
-                            targetDeviceId === device.id && styles.deviceChipTextActive,
-                          ]}
-                          numberOfLines={1}
+                  );
+                })}
+                <TouchableOpacity
+                  style={styles.deviceChip}
+                  onPress={() => setAddingPerson(true)}
+                  accessibilityRole="button"
+                >
+                  <Plus size={14} color="#8B5CF6" />
+                  <Text style={[styles.deviceChipText, styles.deviceChipTextAccent]}>
+                    {EXPOSURE_IMPORT_COPY.someoneNew}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.deviceChip, isInstantTarget && styles.deviceChipActive]}
+                  onPress={() => setTargetPid(INSTANT_TARGET)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isInstantTarget }}
+                >
+                  <Text style={[styles.deviceChipText, isInstantTarget && styles.deviceChipTextActive]}>
+                    {EXPOSURE_IMPORT_COPY.justLook}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {isInstantTarget ? (
+                <Text style={styles.noteText}>{EXPOSURE_IMPORT_COPY.justLookHint}</Text>
+              ) : (
+                <>
+                  <Text style={styles.sectionLabel}>{EXPOSURE_IMPORT_COPY.labelTitle}</Text>
+                  <View style={styles.deviceChipRow}>
+                    {labels.map(l => {
+                      const active = label === l;
+                      return (
+                        <TouchableOpacity
+                          key={l}
+                          style={[styles.deviceChip, active && styles.deviceChipActive]}
+                          // Tapping the picked label again leaves the import unlabelled.
+                          onPress={() => setLabel(active ? null : l)}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: active }}
                         >
-                          {device.name}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
+                          <Text
+                            style={[styles.deviceChipText, active && styles.deviceChipTextActive]}
+                            numberOfLines={1}
+                          >
+                            {l}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                     <TouchableOpacity
                       style={styles.deviceChip}
-                      onPress={() => setCreatingDevice(true)}
+                      onPress={() => setAddingLabel(true)}
+                      accessibilityRole="button"
                     >
                       <Plus size={14} color="#8B5CF6" />
                       <Text style={[styles.deviceChipText, styles.deviceChipTextAccent]}>
-                        New device
+                        {EXPOSURE_IMPORT_COPY.newLabel}
                       </Text>
                     </TouchableOpacity>
                   </View>
+                  {addingLabel && (
+                    <View style={styles.urlRow}>
+                      <TextInput
+                        style={styles.urlInput}
+                        placeholder={EXPOSURE_IMPORT_COPY.labelPlaceholder}
+                        placeholderTextColor="#8E8E93"
+                        value={newLabel}
+                        onChangeText={setNewLabel}
+                        onSubmitEditing={handleAddLabel}
+                        maxLength={EXPOSURE_PEOPLE_CONFIG.maxLabelLength}
+                        autoFocus
+                      />
+                      <TouchableOpacity onPress={handleAddLabel} disabled={!newLabel.trim()} hitSlop={10}>
+                        <Text
+                          style={[styles.createDeviceConfirm, !newLabel.trim() && styles.actionRowDisabled]}
+                        >
+                          {EXPOSURE_IMPORT_COPY.addLabel}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  <Text style={styles.noteText}>{EXPOSURE_IMPORT_COPY.replaces(nameOf(targetPid))}</Text>
                 </>
-              )}
-
-              {creatingDevice && (
-                <View style={styles.urlRow}>
-                  <TextInput
-                    style={styles.urlInput}
-                    placeholder="Device name, e.g. Mom's phone"
-                    placeholderTextColor="#8E8E93"
-                    value={newDeviceName}
-                    onChangeText={setNewDeviceName}
-                    autoFocus
-                  />
-                  <TouchableOpacity
-                    onPress={handleCreateDevice}
-                    disabled={!newDeviceName.trim()}
-                    hitSlop={10}
-                  >
-                    <Text
-                      style={[
-                        styles.createDeviceConfirm,
-                        !newDeviceName.trim() && styles.actionRowDisabled,
-                      ]}
-                    >
-                      Create
-                    </Text>
-                  </TouchableOpacity>
-                </View>
               )}
 
               <TouchableOpacity
@@ -515,9 +581,9 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
                   Received {total} file{total === 1 ? '' : 's'} — processing now
                 </Text>
                 <Text style={styles.reassuranceSubtext}>
-                  {targetDeviceId === INSTANT_TARGET
+                  {isInstantTarget
                     ? "This can take a few minutes. Keep this screen open to see each file's results as they finish."
-                    : "This can take a few minutes. You can close this and check back on the device later — it'll show your data once it's ready."}
+                    : EXPOSURE_IMPORT_COPY.checkBackLater(nameOf(targetPid))}
                 </Text>
               </View>
               <Text style={styles.progressLabel}>
@@ -622,6 +688,13 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, lockedDeviceId })
           )}
         </ScrollView>
       </View>
+
+      <ExposurePersonSheet
+        visible={addingPerson}
+        editing={null}
+        onClose={() => setAddingPerson(false)}
+        onSaved={created => setTargetPid(created.id)}
+      />
     </Modal>
   );
 };
@@ -682,6 +755,7 @@ const styles = StyleSheet.create({
   },
   actionRowDisabled: { opacity: 0.5 },
   actionText: { fontSize: 14, fontWeight: '600', color: '#333' },
+  noteText: { fontSize: 12, lineHeight: 17, color: '#636366', marginTop: -4, marginBottom: 16 },
   helperCaption: {
     fontSize: 12,
     color: '#8E8E93',
