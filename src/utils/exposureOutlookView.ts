@@ -86,12 +86,10 @@ export const formatHkClockMinutes = (ms: number): string => {
   return `${hour12}:${minutes} ${hour < 12 ? TIME_COPY.am : TIME_COPY.pm}`;
 };
 
-// The row's place text: the backend's place or road, else the io type's
-// own name ("Home", "MTR") so a row is never blank.
-export const outlookPlaceText = (item: ExposureOutlookItem): string => {
-  if (item.kind === 'route' && item.road) return formatRoadName(item.road);
-  return item.place ?? (item.road ? formatRoadName(item.road) : EXPOSURE_IO_CONFIG[item.io].label);
-};
+// The row's place text: a route's road, else the io type's own name
+// ("Home", "MTR") — the backend names no places — so a row is never blank.
+export const outlookPlaceText = (item: ExposureOutlookItem): string =>
+  item.road ? formatRoadName(item.road) : EXPOSURE_IO_CONFIG[item.io].label;
 
 const daysWord = (dayType: ExposureDayType | null): string =>
   dayType ? EXPOSURE_OUTLOOK_COPY.dayTypeDays[dayType] : EXPOSURE_OUTLOOK_COPY.dayTypeDaysUnknown;

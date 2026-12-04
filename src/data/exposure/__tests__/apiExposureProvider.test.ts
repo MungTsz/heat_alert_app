@@ -165,7 +165,7 @@ describe('apiExposureProvider.getOutlook / getRoutine', () => {
   });
 
   it('forwards as_of and day type for the routine', async () => {
-    mockedRoutine.mockResolvedValue({ status: 'learning', progress: { days_seen: 2, days_needed: 6 } });
+    mockedRoutine.mockResolvedValue({ status: 'learning', progress: { observed_days: 2, days_needed: 6 } });
     const routine = await apiExposureProvider.getRoutine('local-device', '2026-12-04', 'weekday');
     expect(mockedRoutine).toHaveBeenCalledWith('local-device', '2026-12-04', 'weekday');
     expect(routine.progress).toEqual({ daysSeen: 2, daysNeeded: 6 });

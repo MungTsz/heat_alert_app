@@ -6,21 +6,24 @@ import { EXPOSURE_OUTLOOK_CONFIG } from '../config/exposureOutlookConfig';
 import { ExposureOutlook, ExposureOutlookState } from '../types/exposureOutlook';
 import { DEFAULT_PID } from '../utils/exposurePid';
 import { pollWhileComputing } from '../utils/exposureOutlookPolling';
+import { toHkDateKey } from '../utils/hkDate';
 
-// The owner's outlook for one HK day (YYYY-MM-DD): fetched on mount, polled
+// One pid's outlook for one HK day (YYYY-MM-DD) — the owner's (DEFAULT_PID)
+// unless another pid is given (the dev preview's live check): fetched on mount, polled
 // while the backend answers "computing" (EXPOSURE_OUTLOOK_CONFIG), and
 // stopped on unmount — the Exposure tab is only mounted while it is open,
 // so leaving the tab ends the polling. Without an exposure backend nothing
 // is fetched and the card shows its empty state.
 //
-// A learning outlook without its progress asks /routine for it, so the
-// card can say "4 of 6 weekdays"; if that fails the card just says it is
-// learning.
-const fetchOutlookWithProgress = async (date: string): Promise<ExposureOutlook> => {
-  const outlook = await exposureDataProvider.getOutlook(DEFAULT_PID, date);
+// /outlook never carries learning progress, so a learning outlook asks
+// /routine for it — as of the day the outlook's routine was learnt up to,
+// for the target day's day type — so the card can say "4 of 6 weekdays";
+// if that fails the card just says it is learning.
+const fetchOutlookWithProgress = async (pid: string, date: string): Promise<ExposureOutlook> => {
+  const outlook = await exposureDataProvider.getOutlook(pid, date);
   if (outlook.status !== 'learning' || outlook.progress) return outlook;
   const routine = await exposureDataProvider
-    .getRoutine(DEFAULT_PID, date, outlook.dayType ?? undefined)
+    .getRoutine(pid, outlook.asOf ?? toHkDateKey(), outlook.dayType ?? undefined)
     .catch(() => null);
   return routine?.progress ? { ...outlook, progress: routine.progress } : outlook;
 };
@@ -28,7 +31,7 @@ const fetchOutlookWithProgress = async (date: string): Promise<ExposureOutlook> 
 const initialState = (): ExposureOutlookState =>
   isExposureApiConfigured() ? { phase: 'loading' } : { phase: 'unavailable' };
 
-export const useExposureOutlook = (date: string) => {
+export const useExposureOutlook = (date: string, pid: string = DEFAULT_PID) => {
   const [state, setState] = useState<ExposureOutlookState>(initialState);
   // Each load gets an id; a newer load (refresh, a new date) or unmount
   // bumps it, which cancels the older loop at its next step.
@@ -65,7 +68,7 @@ export const useExposureOutlook = (date: string) => {
       });
     try {
       const outcome = await pollWhileComputing({
-        fetchOnce: () => fetchOutlookWithProgress(date),
+        fetchOnce: () => fetchOutlookWithProgress(pid, date),
         // A refresh keeps the card's current content until the new answer
         // arrives, instead of flashing back to the spinner.
         onResult: outlook => setState({ phase: 'loaded', outlook, gaveUp: false }),
@@ -81,7 +84,7 @@ export const useExposureOutlook = (date: string) => {
       // No numbers on failure — the card's empty state.
       if (!isCancelled()) setState({ phase: 'unavailable' });
     }
-  }, [date, cancelPendingWait]);
+  }, [date, pid, cancelPendingWait]);
 
   // Stops whatever load is running: its loop ends at the next step and a
   // pending wait ends now.
@@ -90,7 +93,8 @@ export const useExposureOutlook = (date: string) => {
     cancelPendingWait();
   }, [cancelPendingWait]);
 
-  // Unmount (leaving the Exposure tab) or a new date stops the old polling.
+  // Unmount (leaving the Exposure tab), a new date or a new pid stops the
+  // old polling.
   useEffect(() => {
     load();
     return cancelRun;

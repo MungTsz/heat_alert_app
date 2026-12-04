@@ -27,6 +27,7 @@ export type ExposureOutlookSample = {
 const DATE = '2026-12-04'; // a Friday
 const WEEKEND_DATE = '2026-12-05'; // a Saturday
 const COMPUTED_AT_MS = Date.UTC(2026, 11, 3, 10, 5); // 6:05 pm HK
+const AS_OF = '2026-12-03'; // the routine learnt up to the day before
 
 const ADULT: AlertPerson = { ageBand: 'adult', hasAsthma: false };
 const ADULT_ASTHMA: AlertPerson = { ageBand: 'adult', hasAsthma: true };
@@ -36,7 +37,6 @@ const OLDER: AlertPerson = { ageBand: 'older', hasAsthma: false };
 const item = (overrides: Partial<ExposureOutlookItem> & Pick<ExposureOutlookItem, 'hour'>): ExposureOutlookItem => ({
   kind: 'stay',
   io: 'Home',
-  place: null,
   road: null,
   leadHours: 14,
   usual: { p25: 0.6, p50: 0.7, p75: 0.85 },
@@ -64,7 +64,6 @@ const MIXED_ITEMS: ExposureOutlookItem[] = [
   item({
     hour: 9,
     io: 'Office',
-    place: 'Office',
     usual: { p25: 0.5, p50: 0.6, p75: 0.7 },
     expected: 0.95,
     level: 'higher',
@@ -97,6 +96,7 @@ const outlook = (overrides: Partial<ExposureOutlook>): ExposureOutlook => ({
   date: DATE,
   status: 'ready',
   dayType: 'weekday',
+  asOf: AS_OF,
   computedAtMs: COMPUTED_AT_MS,
   progress: null,
   items: [],
@@ -152,7 +152,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
       outlook({
         items: [
           item({ hour: 7 }),
-          item({ hour: 9, io: 'School', place: 'School', usual: { p25: 0.4, p50: 0.5, p75: 0.6 }, expected: 0.52 }),
+          item({ hour: 9, io: 'School', usual: { p25: 0.4, p50: 0.5, p75: 0.6 }, expected: 0.52 }),
         ],
       }),
     ),
@@ -188,7 +188,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
             hour: 15,
             kind: 'route',
             io: 'Outdoor',
-            place: 'Country park',
+            road: 'TAI TAM RESERVOIR ROAD',
             usual: { p25: 1, p50: 1.2, p75: 1.4 },
             expected: 1.9,
             level: 'higher',

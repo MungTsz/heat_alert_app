@@ -865,4 +865,17 @@ export const EXPOSURE_OUTLOOK_PREVIEW_COPY = {
   title: 'Tomorrow preview',
   banner: 'Sample outlooks — development preview only. Tap a row as you would on the Exposure tab.',
   back: 'Back',
+  // The live check at the top: the real backend's answer for any pid
+  // (e.g. "synthetic", or an imported device's pid), drawn on the real
+  // card for the owner's About you answers.
+  liveTitle: 'Live from the backend',
+  liveNote: 'Asks the exposure backend for tomorrow’s outlook of the pid below. The Exposure tab always uses this phone’s own pid.',
+  pidLabel: 'pid',
+  check: 'Check now',
+  // A one-line readout of the raw answer, for debugging.
+  liveStatus: (status: string, rows: number, asOf: string | null) =>
+    `status: ${status} · ${rows} ${rows === 1 ? 'row' : 'rows'}${asOf ? ` · routine as of ${asOf}` : ''}`,
+  liveLoading: 'status: asking…',
+  liveUnavailable: 'status: no answer (backend not set, or the call failed)',
+  samplesTitle: 'Samples',
 };
