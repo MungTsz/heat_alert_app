@@ -4,6 +4,8 @@ import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity } from 'rea
 import { Trash2 } from 'lucide-react-native';
 import { ExposureReport } from '../types/exposure';
 import { EXPOSURE_SCREEN_COPY } from '../config/exposureScreenConfig';
+import { EXPOSURE_WARNING_COPY } from '../config/alertCopy';
+import { dayExposureOf, exposureLevelOf } from '../utils/exposureLevel';
 import ExposureTrajectoryMap from './ExposureTrajectoryMap';
 import ExposureTrendChart from './ExposureTrendChart';
 
@@ -32,8 +34,11 @@ const ExposureCompactDayView: React.FC<Props> = ({
   onDelete,
   deleting = false,
   deleteDisabled = false,
-}) =>
-  report.segments.length === 0 ? (
+}) => {
+  // The day's level on the AQHI steps (average %AR per hour so far).
+  const perHour = dayExposureOf('', report).percentArPerHour;
+  const level = perHour !== null ? exposureLevelOf(perHour) : null;
+  return report.segments.length === 0 ? (
     <View style={styles.emptyCard}>
       <Text style={styles.emptyText}>No segments long enough to calculate exposure.</Text>
     </View>
@@ -42,6 +47,16 @@ const ExposureCompactDayView: React.FC<Props> = ({
       {title !== undefined && (
         <View style={styles.dayHeader}>
           <Text style={styles.dayTitle}>{title}</Text>
+          {level && (
+            <View
+              style={styles.level}
+              accessible
+              accessibilityLabel={EXPOSURE_WARNING_COPY.dayLevelA11y(level.level, level.aqhiLabel)}
+            >
+              <View style={[styles.levelDot, { backgroundColor: level.color }]} />
+              <Text style={styles.levelText}>{level.level}</Text>
+            </View>
+          )}
           <Text style={styles.dayTotal}>{EXPOSURE_SCREEN_COPY.dayTotal(report.totalExposure)}</Text>
           {onDelete && (
             <TouchableOpacity
@@ -64,6 +79,7 @@ const ExposureCompactDayView: React.FC<Props> = ({
       </View>
     </View>
   );
+};
 
 const styles = StyleSheet.create({
   dayHeader: {
@@ -76,6 +92,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   dayTitle: { flex: 1, fontSize: 16, fontWeight: '700', color: '#1C1C1E' },
+  level: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  levelDot: { width: 10, height: 10, borderRadius: 5 },
+  levelText: { fontSize: 13, fontWeight: '700', color: '#3A3A3C' },
   deleteButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.4 },
   dayTotal: { fontSize: 18, fontWeight: '800', color: '#1C1C1E' },

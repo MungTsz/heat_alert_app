@@ -273,4 +273,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   },
   breakingUpdates: true,
   noEventDays: 'silent',
+  // Opt-in: nothing is sent until the user agrees.
+  exposureWarnings: false,
+  exposureWarningsAsked: false,
 };

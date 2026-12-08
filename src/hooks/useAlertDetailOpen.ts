@@ -3,18 +3,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import notifee, { EventType } from '@notifee/react-native';
 import { onOpenAlertDetail } from '../services/alertCheckBus';
-import { takePendingAlertOpen } from '../services/alertStateStorage';
-import { alertMessageIdOf } from '../services/backgroundAlertService';
-import { ALERT_MESSAGE_ID_KEY } from '../services/notificationService';
+import { takePendingAlertOpen, takePendingExposureOpen } from '../services/alertStateStorage';
+import { alertMessageIdOf, exposurePidOf } from '../services/backgroundAlertService';
+import { ALERT_MESSAGE_ID_KEY, EXPOSURE_PID_KEY } from '../services/notificationService';
+import { openExposurePerson } from '../services/navigationBus';
 
 // getInitialNotification reports the notification that cold-started the
 // app; ask once per JS runtime so returning to the app doesn't reopen it.
+// An exposure warning in it opens the Exposure tab on its person instead
+// of an alert sheet.
 let initialChecked = false;
 const takeInitialNotificationId = async (): Promise<string | null> => {
   if (initialChecked) return null;
   initialChecked = true;
-  const initial = await notifee.getInitialNotification();
-  const id = initial?.notification.data?.[ALERT_MESSAGE_ID_KEY];
+  const data = (await notifee.getInitialNotification())?.notification.data;
+  const pid = data?.[EXPOSURE_PID_KEY];
+  if (typeof pid === 'string') openExposurePerson(pid);
+  const id = data?.[ALERT_MESSAGE_ID_KEY];
   return typeof id === 'string' ? id : null;
 };
 
@@ -32,6 +37,8 @@ export const useAlertDetailOpen = () => {
         if (event.type !== EventType.PRESS) return;
         const id = alertMessageIdOf(event);
         if (id) setMessageId(id);
+        const pid = exposurePidOf(event);
+        if (pid) openExposurePerson(pid);
       }),
     [],
   );
@@ -40,6 +47,8 @@ export const useAlertDetailOpen = () => {
     const check = async () => {
       const id = (await takeInitialNotificationId()) ?? (await takePendingAlertOpen());
       if (id) setMessageId(id);
+      const pid = await takePendingExposureOpen();
+      if (pid) openExposurePerson(pid);
     };
     check();
     const subscription = AppState.addEventListener('change', state => {

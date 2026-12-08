@@ -5,8 +5,12 @@ import { BACKGROUND_ALERT_CONFIG } from '../config/alertConfig';
 import { nextDigest } from '../utils/alertDigest';
 import { runAlertCheck } from './alertCheckService';
 import { readNotificationSettings } from './notificationSettingsStorage';
-import { readLastKnownLocation, writePendingAlertOpen } from './alertStateStorage';
-import { ALERT_MESSAGE_ID_KEY } from './notificationService';
+import {
+  readLastKnownLocation,
+  writePendingAlertOpen,
+  writePendingExposureOpen,
+} from './alertStateStorage';
+import { ALERT_MESSAGE_ID_KEY, EXPOSURE_PID_KEY } from './notificationService';
 
 // Runs the same alert check while the app is closed, so the evening
 // heads-up and morning reminder arrive on time and a breach is caught
@@ -94,6 +98,12 @@ export const startBackgroundAlerts = async (): Promise<void> => {
   }
 };
 
+// The person an exposure warning is about (EXPOSURE_PID_KEY), if it is one.
+export const exposurePidOf = (event: Event): string | null => {
+  const pid = event.detail.notification?.data?.[EXPOSURE_PID_KEY];
+  return typeof pid === 'string' ? pid : null;
+};
+
 export const alertMessageIdOf = (event: Event): string | null => {
   const id = event.detail.notification?.data?.[ALERT_MESSAGE_ID_KEY];
   return typeof id === 'string' ? id : null;
@@ -117,6 +127,8 @@ export const registerAlertBackgroundHandlers = (): void => {
     if (event.type !== EventType.PRESS) return;
     const messageId = alertMessageIdOf(event);
     if (messageId) await writePendingAlertOpen(messageId);
+    const pid = exposurePidOf(event);
+    if (pid) await writePendingExposureOpen(pid);
   });
 };
 

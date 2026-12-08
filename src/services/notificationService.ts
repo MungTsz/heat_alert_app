@@ -12,6 +12,8 @@ const CHANNELS = {
 
 // Key in a notification's data payload holding the AlertMessageRecord id.
 export const ALERT_MESSAGE_ID_KEY = 'alertMessageId';
+// Key holding the person (pid) an exposure warning opens on.
+export const EXPOSURE_PID_KEY = 'exposurePid';
 
 let setupDone = false;
 
@@ -30,6 +32,27 @@ export const ensureNotificationSetup = async () => {
     vibration: true,
   });
   setupDone = true;
+};
+
+// The evening exposure warning (exposureWarningService): normal channel,
+// never urgent — it compares with the person's own usual and with days in
+// a row, not a level that needs acting on this minute. A tap opens the
+// Exposure tab on the person it is about.
+export const displayExposureWarning = async (message: {
+  title: string;
+  body: string;
+  pid: string;
+}): Promise<void> => {
+  await notifee.displayNotification({
+    title: message.title,
+    body: message.body,
+    data: { [EXPOSURE_PID_KEY]: message.pid },
+    android: {
+      channelId: CHANNELS.normal.id,
+      pressAction: { id: 'default' },
+      style: { type: AndroidStyle.BIGTEXT, text: message.body },
+    },
+  });
 };
 
 // Shows one message. De-duplication and timing are decided upstream by the

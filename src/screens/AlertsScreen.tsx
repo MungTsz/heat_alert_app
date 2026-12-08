@@ -32,6 +32,8 @@ import {
 } from '../config/alertConfig';
 import { ALERT_UI } from '../config/alertUiConfig';
 import { sendSampleNotification } from '../services/alertCheckService';
+import { ensureNotificationSetup } from '../services/notificationService';
+import { EXPOSURE_WARNING_COPY } from '../config/alertCopy';
 import {
   summarizeAgeBand,
   summarizeAlertLevels,
@@ -213,6 +215,18 @@ const AlertsScreen = () => {
             description={NOTIFICATION_SOURCES_COPY.placesDescription}
             value={settings.notifyBookmarkedLocations}
             onValueChange={notifyBookmarkedLocations => update({ notifyBookmarkedLocations })}
+          />
+          <View style={styles.divider} />
+          {/* Opt-in: off until the user turns it on (here or on the
+              Exposure tab); turning it on asks for notification permission. */}
+          <SettingsToggleRow
+            label={EXPOSURE_WARNING_COPY.settingLabel}
+            description={EXPOSURE_WARNING_COPY.settingDescription}
+            value={settings.exposureWarnings}
+            onValueChange={async exposureWarnings => {
+              if (exposureWarnings) await ensureNotificationSetup().catch(() => {});
+              update({ exposureWarnings, exposureWarningsAsked: true });
+            }}
           />
         </SettingsSection>
 

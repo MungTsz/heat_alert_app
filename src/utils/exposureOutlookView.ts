@@ -136,7 +136,7 @@ const footerFor = (
 // Which action fits what the person is doing at that time: a walk, a ride
 // on the road or the MTR, a stay outdoors, or a stay indoors.
 export type OutlookActionKey = keyof typeof EXPOSURE_OUTLOOK_COPY.action;
-export const outlookActionKeyFor = (item: ExposureOutlookItem): OutlookActionKey => {
+export const outlookActionKeyFor = (item: Pick<ExposureOutlookItem, 'io' | 'kind'>): OutlookActionKey => {
   switch (item.io) {
     case 'Outdoor':
       return item.kind === 'route' ? 'walk' : 'outdoorStay';

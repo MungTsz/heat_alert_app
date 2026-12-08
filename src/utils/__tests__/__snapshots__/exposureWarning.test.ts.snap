@@ -1,0 +1,40 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`composeExposureWarning matches the reviewed wording 1`] = `
+"
+## ① one time, you
+Tomorrow: 12NN walk to watch
+Queen’s Road Central — much higher than your usual.
+Take a quieter street, or go by MTR.
+
+## ① one time, Mum (inhaler once)
+Mum tomorrow: 7AM walk to watch
+Tai Po Road — higher than Mum’s usual.
+Remind Mum to take a quieter street, or go by MTR. Make sure Mum has an inhaler with them.
+
+## ① several times, you and Mum
+Tomorrow: 3 times to watch for you and Mum
+Mum · 7AM walk, Tai Po Road (higher)
+Mum · 11AM time outdoors (much higher)
+You · 12NN walk, Queen’s Road Central (much higher)
+Tap for what to do.
+
+## ② these days, Mum
+Mum: Moderate exposure 2 days in a row
+About 6.7 %AR an hour, like AQHI 4.
+Most at 11AM, time outdoors.
+Remind Mum to spend less time outdoors around 11AM. Make sure Mum has an inhaler with them.
+
+## ② + ①
+Mum: Moderate exposure 2 days in a row
+About 6.7 %AR an hour, like AQHI 4.
+Tomorrow: 2 times to watch for you and Mum.
+Tap for what to do.
+
+## ② for you and Mum
+High exposure these days for you and Mum
+You · High, 2 days (like AQHI 7)
+Mum · Moderate, 2 days (like AQHI 4)
+Tap for what to do.
+"
+`;

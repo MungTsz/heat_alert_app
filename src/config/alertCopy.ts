@@ -922,6 +922,102 @@ export const EXPOSURE_OUTLOOK_COPY = {
   close: 'Close',
 };
 
+// ---- Exposure warnings (push, opt-in) and "these days" on the tab --------
+// Two warnings with their own words: ① tomorrow, a usual time forecast
+// higher than the person's own usual; ② these days, exposure at the
+// person's level on two or more days in a row (exposureLevel). Facts + one
+// action, like every alert. Needs a public-health review before release.
+export const EXPOSURE_WARNING_COPY = {
+  // A usual time in a few words: "12NN walk", "8AM ride", "9AM at home".
+  what: {
+    walk: 'walk',
+    vehicle: 'ride',
+    mtr: 'MTR trip',
+    outdoorStay: 'time outdoors',
+  },
+  whatIndoors: {
+    Home: 'at home',
+    Office: 'at the office',
+    School: 'at school',
+    'Other Indoor': 'indoors',
+  } as Record<string, string>,
+  // How much higher than usual, inside a sentence.
+  compare: { higher: 'higher', much_higher: 'much higher' } as Record<string, string>,
+  // ① one time: "Tomorrow: 12NN walk to watch" / "Mum tomorrow: 7AM walk to watch".
+  tomorrowOneTitle: (time: string, what: string) => `Tomorrow: ${time} ${what} to watch`,
+  tomorrowOneTitleFamily: (name: string, time: string, what: string) =>
+    `${name} tomorrow: ${time} ${what} to watch`,
+  // "Queen’s Road Central — much higher than your usual."
+  tomorrowOneLine: (road: string | null, compare: string, whose: string) =>
+    road ? `${road} — ${compare} than ${whose} usual.` : `${compare[0].toUpperCase()}${compare.slice(1)} than ${whose} usual.`,
+  // ① several times.
+  tomorrowManyTitle: (count: number, forWhom: string) => `Tomorrow: ${count} times to watch${forWhom}`,
+  // "Mum · 7AM walk, Tai Po Road (higher)"
+  tomorrowLine: (prefix: string, time: string, what: string, road: string | null, compare: string) =>
+    `${prefix}${time} ${what}${road ? `, ${road}` : ''} (${compare})`,
+  personPrefix: (name: string) => `${name} · `,
+  youName: 'You',
+  forWhom: (names: string[]) => (names.length ? ` for ${joinNames(names)}` : ''),
+  you: 'you',
+  more: (count: number) => `+${count} more`,
+  tapForMore: 'Tap for what to do.',
+  // ② "Mum: Moderate exposure 2 days in a row"
+  recentTitle: (name: string | null, level: string, days: number) =>
+    `${name ? `${name}: ` : ''}${level} exposure ${days} days in a row`,
+  recentManyTitle: (names: string[]) => `High exposure these days for ${joinNames(names)}`,
+  // "About 6.7 %AR an hour, like AQHI 4."
+  recentLevelLine: (percentArPerHour: string, aqhi: string) =>
+    `About ${percentArPerHour} %AR an hour, like AQHI ${aqhi}.`,
+  // "Mum · Moderate, 2 days (like AQHI 4)"
+  recentPersonLine: (prefix: string, level: string, days: number, aqhi: string) =>
+    `${prefix}${level}, ${days} days (like AQHI ${aqhi})`,
+  // "Most at 11AM, time outdoors."
+  recentSourceLine: (time: string, what: string, road: string | null) =>
+    `Most at ${time}, ${what}${road ? ` on ${road}` : ''}.`,
+  // ② over several days: the usual time of day instead of "this time".
+  recentAction: {
+    walk: {
+      self: (time: string) => `Around ${time}, take a quieter street or go by MTR.`,
+      family: (name: string, time: string) => `Remind ${name} to take a quieter street or go by MTR around ${time}.`,
+    },
+    vehicle: {
+      self: (time: string) => `Keep the windows closed on the ${time} ride.`,
+      family: (name: string, time: string) => `Remind ${name} to keep the windows closed on the ${time} ride.`,
+    },
+    mtr: {
+      self: (time: string) => `Wear a mask on the ${time} MTR trip.`,
+      family: (name: string, time: string) => `Remind ${name} to wear a mask on the ${time} MTR trip.`,
+    },
+    outdoorStay: {
+      self: (time: string) => `Spend less time outdoors around ${time}.`,
+      family: (name: string, time: string) => `Remind ${name} to spend less time outdoors around ${time}.`,
+    },
+    indoorStay: {
+      self: (time: string) => `Keep the windows closed around ${time}.`,
+      family: (name: string, time: string) => `Remind ${name} to keep the windows closed around ${time}.`,
+    },
+  },
+  // ① + ② in one message: these days lead, tomorrow is one line.
+  mergedTomorrowLine: (count: number, forWhom: string) =>
+    `Tomorrow: ${count} ${count === 1 ? 'time' : 'times'} to watch${forWhom}.`,
+  // The tab's own "these days" banner and the day's level chip.
+  bannerTitle: (level: string, days: number) => `${level} ${days} days in a row`,
+  dayLevelA11y: (level: string, aqhi: string) => `${level}, like AQHI ${aqhi}`,
+  // Consent: the warnings are only sent once the user turns them on.
+  consentTitle: 'Get these warnings as notifications?',
+  consentBody: 'Only when there’s something to do, at your evening heads-up time.',
+  consentYes: 'Turn on',
+  consentNo: 'Not now',
+  settingLabel: 'Exposure warnings',
+  settingDescription:
+    'Tomorrow’s times to watch, and days in a row of high exposure, for you and your family. At the evening heads-up time.',
+};
+
+// "you", "you and Mum", "you, Mum and Dad".
+function joinNames(names: string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 // The development-only "Tomorrow" preview (App settings → testing).
 export const EXPOSURE_OUTLOOK_PREVIEW_COPY = {
   button: 'Preview Exposure Tomorrow',

@@ -10,6 +10,8 @@ export type NavigationRequest = {
   tab: TabName;
   // Places only: the saved place to open once the tab shows.
   placeId?: string;
+  // Exposure only: the person (pid) to show, e.g. from an exposure warning.
+  personId?: string;
 };
 
 const listeners = new Set<(request: NavigationRequest) => void>();
@@ -25,3 +27,6 @@ export const openTab = (tab: TabName) => listeners.forEach(listener => listener(
 
 export const openPlace = (placeId: string) =>
   listeners.forEach(listener => listener({ tab: 'Places', placeId }));
+
+export const openExposurePerson = (personId: string) =>
+  listeners.forEach(listener => listener({ tab: 'Exposure', personId }));

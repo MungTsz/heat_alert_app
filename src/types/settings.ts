@@ -75,4 +75,10 @@ export type NotificationSettings = {
   // levels still come through at once).
   breakingUpdates: boolean;
   noEventDays: NoEventDays;
+  // The exposure warnings (tomorrow's times to watch, days in a row of high
+  // exposure) are sent only once the user has agreed: off until they turn
+  // them on. exposureWarningsAsked = the Exposure tab has asked once (the
+  // answer can be changed later in the Alerts tab).
+  exposureWarnings: boolean;
+  exposureWarningsAsked: boolean;
 };

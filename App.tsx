@@ -20,6 +20,7 @@ const App = () => {
   const [activeTab, setActiveTab] = useState<TabName>(DEFAULT_TAB);
   // A place another tab asked Places to open (see navigationBus).
   const [focusPlaceId, setFocusPlaceId] = useState<string | null>(null);
+  const [focusPersonId, setFocusPersonId] = useState<string | null>(null);
   // Mounted at the root so a tapped notification opens its details over
   // whichever tab is showing.
   const { messageId: alertDetailId, close: closeAlertDetail } = useAlertDetailOpen();
@@ -36,9 +37,10 @@ const App = () => {
 
   useEffect(
     () =>
-      onNavigationRequest(({ tab, placeId }) => {
+      onNavigationRequest(({ tab, placeId, personId }) => {
         setActiveTab(tab);
         if (placeId) setFocusPlaceId(placeId);
+        if (personId) setFocusPersonId(personId);
       }),
     [],
   );
@@ -57,6 +59,7 @@ const App = () => {
   }, [activeTab]);
 
   const clearFocusPlace = useCallback(() => setFocusPlaceId(null), []);
+  const clearFocusPerson = useCallback(() => setFocusPersonId(null), []);
 
   const renderScreen = () => {
     switch (activeTab) {
@@ -65,7 +68,7 @@ const App = () => {
       case 'Places':
         return <PlacesScreen focusPlaceId={focusPlaceId} onFocusHandled={clearFocusPlace} />;
       case 'Exposure':
-        return <ExposureScreen />;
+        return <ExposureScreen focusPersonId={focusPersonId} onFocusHandled={clearFocusPerson} />;
       case 'Alerts':
         return <AlertsScreen />;
     }

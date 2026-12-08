@@ -8,11 +8,18 @@ import { useExposureHistory } from '../hooks/useExposureHistory';
 import { useExposureWeekSelection } from '../hooks/useExposureWeekSelection';
 import { useImportJobStatus } from '../hooks/useImportJobStatus';
 import { formatHkDateLabel, toHkDateKey } from '../utils/hkDate';
+import { AlertPerson } from '../types/alerts';
+import { OutlookWho } from '../types/exposureOutlook';
+import { persistentExposureFor } from '../utils/exposureLevel';
+import { recentBannerFor } from '../utils/exposureWarning';
 import ExposureDateScopedView from './ExposureDateScopedView';
 
 type Props = {
   pid: string;
   name: string;
+  // Whose days, for the "these days" banner's level and voice.
+  person: AlertPerson;
+  who: OutlookWho;
   // The phone's owner: their days come from tracking (plus any imports),
   // so with nothing yet there is no "import" prompt — the tab's own
   // tracking card says what to do.
@@ -36,6 +43,8 @@ type Props = {
 const ExposurePersonDays: React.FC<Props> = ({
   pid,
   name,
+  person,
+  who,
   isOwner,
   trackingOn = false,
   todayReport,
@@ -91,6 +100,13 @@ const ExposurePersonDays: React.FC<Props> = ({
     };
   }, [refresh, refreshRef]);
 
+  // Days in a row at the person's level (the push's ②), shown above the
+  // week bar only while it lasts.
+  const banner = useMemo(
+    () => recentBannerFor(persistentExposureFor(history, person, todayKey), { pid, who, person }),
+    [history, person, todayKey, pid, who],
+  );
+
   // A family member's days only arrive by import — before the first one
   // there is nothing to chart. The owner with tracking on keeps the chart
   // (today is still being calculated); with tracking off the tab's
@@ -113,6 +129,17 @@ const ExposurePersonDays: React.FC<Props> = ({
   }
 
   return (
+    <View>
+      {banner && (
+        <View style={styles.banner} accessibilityRole="summary">
+          <Text style={styles.bannerTitle}>{banner.title}</Text>
+          {banner.lines.map(line => (
+            <Text key={line} style={styles.bannerLine}>
+              {line}
+            </Text>
+          ))}
+        </View>
+      )}
     <ExposureDateScopedView
       history={history}
       weekStart={weekStart}
@@ -130,6 +157,7 @@ const ExposurePersonDays: React.FC<Props> = ({
       deletingDay={deletingDay}
       deleteDisabled={!!jobStatus}
     />
+    </View>
   );
 };
 
@@ -142,6 +170,15 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   emptyText: { fontSize: 13, color: '#8E8E93', textAlign: 'center' },
+  banner: {
+    backgroundColor: EXPOSURE_OUTLOOK_UI.verdictBackground.warn,
+    borderRadius: EXPOSURE_OUTLOOK_UI.verdictRadius,
+    padding: 12,
+    marginBottom: 12,
+    gap: 2,
+  },
+  bannerTitle: { fontSize: 15, fontWeight: '700', color: EXPOSURE_OUTLOOK_UI.verdictText.warn },
+  bannerLine: { fontSize: 13, lineHeight: 18, color: EXPOSURE_OUTLOOK_UI.verdictText.warn },
 });
 
 export default ExposurePersonDays;

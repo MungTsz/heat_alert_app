@@ -60,6 +60,7 @@ const LAST_LOCATION_KEY = 'alert_last_location';
 const MESSAGE_LOG_KEY = 'alert_message_log';
 const FEEDBACK_KEY = 'alert_feedback';
 const PENDING_OPEN_KEY = 'alert_pending_open';
+const PENDING_EXPOSURE_OPEN_KEY = 'exposure_pending_open';
 
 export const readDigestLog = (): Promise<DigestLog> => readJson<DigestLog>(DIGEST_LOG_KEY, {});
 
@@ -120,6 +121,23 @@ export const saveAlertFeedback = async (messageId: string, helpful: boolean): Pr
 // app to open once it comes to the foreground.
 export const writePendingAlertOpen = (messageId: string): Promise<void> =>
   writeJson(PENDING_OPEN_KEY, messageId);
+
+// The same for an exposure warning: the person (pid) to open the Exposure
+// tab on.
+export const writePendingExposureOpen = (pid: string): Promise<void> =>
+  writeJson(PENDING_EXPOSURE_OPEN_KEY, pid);
+
+export const takePendingExposureOpen = async (): Promise<string | null> => {
+  const pid = await readJson<string | null>(PENDING_EXPOSURE_OPEN_KEY, null);
+  if (pid !== null) {
+    try {
+      await AsyncStorage.removeItem(PENDING_EXPOSURE_OPEN_KEY);
+    } catch (error) {
+      console.log('Failed to clear pending exposure open:', error);
+    }
+  }
+  return pid;
+};
 
 export const takePendingAlertOpen = async (): Promise<string | null> => {
   const messageId = await readJson<string | null>(PENDING_OPEN_KEY, null);

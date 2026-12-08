@@ -1,5 +1,5 @@
 // src/screens/ExposureScreen.tsx
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Footprints, Plus } from 'lucide-react-native';
@@ -10,6 +10,7 @@ import ExposurePersonChips, { ExposurePersonChip } from '../components/ExposureP
 import ExposurePersonDays from '../components/ExposurePersonDays';
 import ExposurePersonSheet, { ExposurePersonSheetMode } from '../components/ExposurePersonSheet';
 import ExposureOutlookWatcher, { ExposureOutlookEntry } from '../components/ExposureOutlookWatcher';
+import ExposureWarningConsent from '../components/ExposureWarningConsent';
 import { useTodayExposure } from '../hooks/useTodayExposure';
 import { useExposureTrackingSettings } from '../hooks/useExposureTrackingSettings';
 import { useExposurePeople } from '../hooks/useExposurePeople';
@@ -34,7 +35,14 @@ const LOADING: ExposureOutlookState = { phase: 'loading' };
 // and carry tomorrow's count; the page is that person's Tomorrow card,
 // then MY DAY — the week bar, the selected day, its map and hourly bar.
 // Nothing about devices or data sources: a person's days are one set.
-const ExposureScreen = () => {
+type Props = {
+  // A person to show on arrival (an exposure warning was tapped), cleared
+  // through onFocusHandled once shown — like Places' focusPlaceId.
+  focusPersonId?: string | null;
+  onFocusHandled?: () => void;
+};
+
+const ExposureScreen = ({ focusPersonId = null, onFocusHandled }: Props) => {
   const { enabled: trackingEnabled, setEnabled: setTrackingEnabled } = useExposureTrackingSettings();
   const {
     report: todayReport,
@@ -49,6 +57,11 @@ const ExposureScreen = () => {
   );
 
   const [selectedPid, setSelectedPid] = useState(DEFAULT_PID);
+  useEffect(() => {
+    if (!focusPersonId) return;
+    setSelectedPid(focusPersonId);
+    onFocusHandled?.();
+  }, [focusPersonId, onFocusHandled]);
   // A removed person falls back to "You".
   const selected: ExposurePerson | null = people.find(p => p.id === selectedPid) ?? null;
   const pid = selected?.id ?? DEFAULT_PID;
@@ -136,6 +149,7 @@ const ExposureScreen = () => {
         />
 
         <ImportProgressBanner />
+        <ExposureWarningConsent />
 
         <ExposureTomorrowCard
           state={outlooks[pid]?.state ?? LOADING}
@@ -164,6 +178,8 @@ const ExposureScreen = () => {
           key={pid}
           pid={pid}
           name={name}
+          person={personOfPid(pid)}
+          who={who}
           isOwner={isYou}
           trackingOn={trackingEnabled}
           todayReport={isYou && trackingEnabled ? todayReport : null}

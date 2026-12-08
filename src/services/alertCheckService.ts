@@ -43,6 +43,7 @@ import {
   composeMessages,
 } from '../utils/alertMessages';
 import { buildSampleGallery } from '../utils/alertSamples';
+import { runExposureWarningCheck } from './exposureWarningService';
 
 type Coordinates = { latitude: number; longitude: number };
 type CheckedPlace = AlertPlace & { coords: Coordinates };
@@ -182,6 +183,13 @@ const runCheckOnce = async ({ coords, flush }: AlertCheckOptions): Promise<void>
       ? writeDigestLog({ ...digestLog, [digestSlot]: toHkDateKey(new Date(nowMs)) })
       : Promise.resolve(),
   ]);
+
+  // The opt-in exposure warning rides on the same checks (foreground and
+  // background); it keeps its own once-a-day log, and a failure there never
+  // undoes the heat / AQHI alerts above.
+  await runExposureWarningCheck(nowMs, settings).catch(error =>
+    console.log('Exposure warning check failed:', error),
+  );
 };
 
 // Ticks and the manual button can overlap; a second call while one is

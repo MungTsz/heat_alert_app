@@ -33,6 +33,8 @@ export const normalizeNotificationSettings = (stored: unknown): NotificationSett
     },
     breakingUpdates: s.breakingUpdates ?? d.breakingUpdates,
     noEventDays: s.noEventDays ?? d.noEventDays,
+    exposureWarnings: s.exposureWarnings ?? d.exposureWarnings,
+    exposureWarningsAsked: s.exposureWarningsAsked ?? d.exposureWarningsAsked,
   };
 };
 
