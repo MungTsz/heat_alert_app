@@ -1,4 +1,4 @@
-import { splitExposureReportByDay } from '../splitReportByDay';
+import { reportForDay, splitExposureReportByDay } from '../splitReportByDay';
 import { ExposureReport, ExposureSegmentResult } from '../../types/exposure';
 
 const segment = (
@@ -60,5 +60,21 @@ describe('splitExposureReportByDay', () => {
 
   it('returns an empty array for a report with no segments', () => {
     expect(splitExposureReportByDay(report([]))).toEqual([]);
+  });
+});
+
+describe('reportForDay', () => {
+  // 2026-12-07 23:30 HK = 15:30 UTC; 2026-12-08 08:00 HK = 00:00 UTC.
+  const yesterday = segment(Date.UTC(2026, 11, 7, 15, 30), Date.UTC(2026, 11, 7, 16, 0), 120);
+  const thisMorning = segment(Date.UTC(2026, 11, 8, 0, 0), Date.UTC(2026, 11, 8, 1, 0), 1.2);
+
+  it('keeps only that HK day, so earlier days never count as today', () => {
+    const today = reportForDay(report([yesterday, thisMorning]), '2026-12-08');
+    expect(today?.segments).toEqual([thisMorning]);
+    expect(today?.totalExposure).toBeCloseTo(1.2);
+  });
+
+  it('is null when the day has no rows (e.g. just deleted)', () => {
+    expect(reportForDay(report([yesterday]), '2026-12-08')).toBeNull();
   });
 });

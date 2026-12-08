@@ -9,6 +9,8 @@ import {
 import { exposureDataProvider } from '../data/exposure';
 import { DEFAULT_PID } from '../utils/exposurePid';
 import { getTrackingDeletedBeforeMs, refreshHistoryCache } from '../services/exposureHistoryService';
+import { reportForDay } from '../utils/splitReportByDay';
+import { toHkDateKey } from '../utils/hkDate';
 
 // Matches AlertEngine's foreground check cadence — this is a
 // while-the-screen-is-open poll, not a background job.
@@ -49,8 +51,10 @@ export const useTodayExposure = (trackingEnabled: boolean) => {
         );
       }
 
+      // The backend sends the pid's whole history: keep only today's rows,
+      // or every earlier day would be counted and mapped as "today".
       const built = await exposureDataProvider.getHourlyReport(DEFAULT_PID);
-      setReport(built);
+      setReport(reportForDay(built, toHkDateKey()));
       // Fire-and-forget — keeps the "DAILY EXPOSURE" history view fresh
       // without this poll waiting on a second network round trip.
       refreshHistoryCache(DEFAULT_PID).catch(() => {});

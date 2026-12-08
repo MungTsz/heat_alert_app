@@ -43,3 +43,10 @@ export const splitExposureReportByDay = (
       },
     }));
 };
+
+// Only one HK day of a report — null when that day has no rows. The
+// backend's /exposure/hourly returns a pid's WHOLE history, so anything
+// that means "today" must cut it down first; otherwise every earlier day
+// (imports included) is counted, mapped and charted as today.
+export const reportForDay = (report: ExposureReport, dateKey: string): ExposureReport | null =>
+  splitExposureReportByDay(report).find(slice => slice.date === dateKey)?.report ?? null;
