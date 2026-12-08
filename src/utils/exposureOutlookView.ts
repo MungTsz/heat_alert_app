@@ -114,26 +114,23 @@ const daysWord = (dayType: ExposureDayType | null): string =>
 const whoseOf = (who: OutlookWho): string =>
   who.kind === 'self' ? EXPOSURE_OUTLOOK_COPY.yourPossessive : EXPOSURE_OUTLOOK_COPY.possessive(who.name);
 
-// "You are" / "Mum is".
-const subjectIsOf = (who: OutlookWho): string =>
-  who.kind === 'self' ? EXPOSURE_OUTLOOK_COPY.youAre : EXPOSURE_OUTLOOK_COPY.nameIs(who.name);
-
 // The owner's sentence, or the reminder to pass on to a family member.
 const voiced = (
   sentence: { self: string; family: (name: string) => string },
   who: OutlookWho,
 ): string => (who.kind === 'self' ? sentence.self : sentence.family(who.name));
 
+// One short line: what the levels compare with, and that it's a forecast.
 const footerFor = (
   dayType: ExposureDayType | null,
   computedAtMs: number | null,
   who: OutlookWho,
 ): string[] => [
-  EXPOSURE_OUTLOOK_COPY.basedOn(whoseOf(who), daysWord(dayType)),
-  EXPOSURE_OUTLOOK_COPY.forecastNote,
-  ...(computedAtMs !== null
-    ? [EXPOSURE_OUTLOOK_COPY.updatedAt(formatHkClockMinutes(computedAtMs))]
-    : []),
+  EXPOSURE_OUTLOOK_COPY.footer(
+    whoseOf(who),
+    daysWord(dayType),
+    computedAtMs !== null ? formatHkClockMinutes(computedAtMs) : null,
+  ),
 ];
 
 // Which action fits what the person is doing at that time: a walk, a ride
@@ -153,10 +150,16 @@ export const outlookActionKeyFor = (item: ExposureOutlookItem): OutlookActionKey
 };
 
 // The action for a warning row, with the inhaler reminder for someone
-// whose air-quality advice is asthma's (the same adviceGroupFor as alerts).
-export const outlookActionFor = (item: ExposureOutlookItem, person: AlertPerson, who: OutlookWho): string => {
+// whose air-quality advice is asthma's (the same adviceGroupFor as alerts)
+// — said once, on the day's first warning, not repeated on every row.
+export const outlookActionFor = (
+  item: ExposureOutlookItem,
+  person: AlertPerson,
+  who: OutlookWho,
+  withInhaler = true,
+): string => {
   const sentences = [voiced(EXPOSURE_OUTLOOK_COPY.action[outlookActionKeyFor(item)], who)];
-  if (adviceGroupFor(person, EXPOSURE_OUTLOOK_CONFIG.sensitivityHazard) === 'asthma') {
+  if (withInhaler && adviceGroupFor(person, EXPOSURE_OUTLOOK_CONFIG.sensitivityHazard) === 'asthma') {
     sentences.push(voiced(EXPOSURE_OUTLOOK_COPY.inhaler, who));
   }
   return sentences.join(' ');
@@ -166,12 +169,13 @@ export const outlookRowViewFor = (
   item: ExposureOutlookItem,
   person: AlertPerson,
   who: OutlookWho = OUTLOOK_SELF,
+  withInhaler = true,
 ): OutlookRowView => {
   const level = item.level;
   const warn = isOutlookWarning(level, person);
   const time = formatHourLabel(item.hour);
   const place = outlookPlaceText(item);
-  const action = warn ? outlookActionFor(item, person, who) : null;
+  const action = warn ? outlookActionFor(item, person, who, withInhaler) : null;
   return {
     key: `${item.hour}-${item.kind}-${item.io}-${place}`,
     item,
@@ -262,7 +266,9 @@ export const outlookCardViewFor = (
       if (outlook.items.length === 0) {
         return message('empty', EXPOSURE_OUTLOOK_COPY.empty(whoseOf(who)), footer);
       }
-      const rows = outlook.items.map(item => outlookRowViewFor(item, person, who));
+      // The inhaler line goes on the first warning only.
+      const firstWarning = outlook.items.findIndex(item => isOutlookWarning(item.level, person));
+      const rows = outlook.items.map((item, i) => outlookRowViewFor(item, person, who, i === firstWarning));
       return {
         kind: 'rows',
         header,
@@ -282,51 +288,39 @@ export const outlookWarningCount = (state: ExposureOutlookState, person: AlertPe
     ? state.outlook.items.filter(item => isOutlookWarning(item.level, person)).length
     : 0;
 
-export type OutlookItemDetail = { title: string; levelPhrase: string; lines: string[] };
+// What a row's sheet shows: the level, two numbers (the usual range and
+// tomorrow's value) beside the bar, the action on a warning, and one small
+// line of where the numbers come from. No paragraphs — the bar and tiles
+// are the explanation.
+export type OutlookItemDetail = {
+  title: string;
+  levelPhrase: string;
+  action: string | null;
+  // "1.20–1.80" / "3.10" (%AR·h); null without a forecast.
+  usual: string | null;
+  expected: string | null;
+  // "9 past weekdays · forecast 18 h ahead"; null when neither is known.
+  meta: string | null;
+};
 
 const formatValue = (value: number): string => value.toFixed(EXPOSURE_OUTLOOK_CONFIG.valueDecimals);
 
-// The item sheet's words: what the range means, the numbers, how many past
-// days it rests on, how far ahead the forecast was made, the action on a
-// warning, and from which level this person is warned.
-export const outlookItemDetailFor = (
-  row: OutlookRowView,
-  dayType: ExposureDayType | null,
-  person: AlertPerson,
-  who: OutlookWho = OUTLOOK_SELF,
-): OutlookItemDetail => {
+export const outlookItemDetailFor = (row: OutlookRowView, dayType: ExposureDayType | null): OutlookItemDetail => {
   const { item, level } = row;
-  const lines: string[] = [];
-  if (row.action) lines.push(row.action);
-  // The band and dot are only explained where they are drawn.
-  if (level !== 'unavailable' && item.usual && item.expected !== null) {
-    lines.push(
-      EXPOSURE_OUTLOOK_COPY.sheetRangeMeaning(whoseOf(who)),
-      EXPOSURE_OUTLOOK_COPY.sheetValues(
-        formatValue(item.usual.p25),
-        formatValue(item.usual.p75),
-        formatValue(item.expected),
-      ),
-    );
-  } else {
-    lines.push(EXPOSURE_OUTLOOK_COPY.sheetNoValues);
-  }
-  if (item.usualDays !== null) {
-    lines.push(EXPOSURE_OUTLOOK_COPY.sheetBasedOnDays(item.usualDays, daysWord(dayType)));
-  }
-  if (item.leadHours !== null) {
-    lines.push(EXPOSURE_OUTLOOK_COPY.sheetLeadTime(Math.round(item.leadHours)));
-  }
-  lines.push(
-    EXPOSURE_OUTLOOK_COPY.sheetSensitive,
-    EXPOSURE_OUTLOOK_COPY.sheetWarnFrom(
-      subjectIsOf(who),
-      EXPOSURE_OUTLOOK_COPY.levelLabel[outlookWarnLevelFor(person)],
-    ),
-  );
+  const hasNumbers = level !== 'unavailable' && item.usual !== null && item.expected !== null;
+  const meta = [
+    ...(item.usualDays !== null ? [EXPOSURE_OUTLOOK_COPY.sheetPastDays(item.usualDays, daysWord(dayType))] : []),
+    ...(item.leadHours !== null ? [EXPOSURE_OUTLOOK_COPY.sheetLead(Math.round(item.leadHours))] : []),
+  ];
   return {
     title: EXPOSURE_OUTLOOK_COPY.sheetTitle(row.time, row.place),
-    levelPhrase: EXPOSURE_OUTLOOK_COPY.levelPhrase[level],
-    lines,
+    levelPhrase: hasNumbers ? EXPOSURE_OUTLOOK_COPY.levelPhrase[level] : EXPOSURE_OUTLOOK_COPY.sheetNoForecast,
+    action: row.action,
+    usual:
+      hasNumbers && item.usual
+        ? EXPOSURE_OUTLOOK_COPY.sheetRange(formatValue(item.usual.p25), formatValue(item.usual.p75))
+        : null,
+    expected: hasNumbers && item.expected !== null ? formatValue(item.expected) : null,
+    meta: meta.length > 0 ? meta.join(EXPOSURE_OUTLOOK_COPY.metaSeparator) : null,
   };
 };

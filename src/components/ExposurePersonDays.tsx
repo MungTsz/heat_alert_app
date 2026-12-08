@@ -1,6 +1,6 @@
 // src/components/ExposurePersonDays.tsx
-import React, { MutableRefObject, useEffect, useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import React, { MutableRefObject, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { ExposureReport } from '../types/exposure';
 import { EXPOSURE_OUTLOOK_UI } from '../config/exposureOutlookConfig';
 import { EXPOSURE_SCREEN_COPY } from '../config/exposureScreenConfig';
@@ -22,6 +22,8 @@ type Props = {
   // Only the owner has a live "today" from tracking; null for family.
   todayReport: ExposureReport | null;
   todayLoading?: boolean;
+  // After a day is deleted — the owner's live "today" re-polls at once.
+  onDayDeleted?: () => void;
   // Lets the tab's pull-to-refresh reload these days too.
   refreshRef: MutableRefObject<(() => Promise<void>) | null>;
 };
@@ -38,10 +40,12 @@ const ExposurePersonDays: React.FC<Props> = ({
   trackingOn = false,
   todayReport,
   todayLoading = false,
+  onDayDeleted,
   refreshRef,
 }) => {
   const todayKey = useMemo(() => toHkDateKey(), []);
-  const { history, loading, refresh } = useExposureHistory(pid);
+  const { history, loading, refresh, deleteDay } = useExposureHistory(pid);
+  const [deletingDay, setDeletingDay] = useState(false);
   // An import still running for this person: say so instead of "no days",
   // and reload the days the moment it finishes.
   const { status: jobStatus } = useImportJobStatus(pid, refresh);
@@ -50,6 +54,35 @@ const ExposurePersonDays: React.FC<Props> = ({
     todayKey,
     !!todayReport,
   );
+
+  // Any day with data can be deleted, after one confirm. Not while an
+  // import is running for this person: the backend refuses (409), since
+  // the import's rows would land after the delete.
+  const confirmDeleteDay = (date: string) => {
+    const day = formatHkDateLabel(date, todayKey);
+    const whose = isOwner ? EXPOSURE_SCREEN_COPY.yourDays : EXPOSURE_SCREEN_COPY.personDays(name);
+    Alert.alert(EXPOSURE_SCREEN_COPY.deleteDayTitle(day), EXPOSURE_SCREEN_COPY.deleteDayBody(day, whose), [
+      { text: EXPOSURE_SCREEN_COPY.cancel, style: 'cancel' },
+      {
+        text: EXPOSURE_SCREEN_COPY.deleteDayConfirm,
+        style: 'destructive',
+        onPress: async () => {
+          setDeletingDay(true);
+          try {
+            await deleteDay(date);
+            onDayDeleted?.();
+          } catch (error) {
+            Alert.alert(
+              EXPOSURE_SCREEN_COPY.deleteDayFailed,
+              error instanceof Error ? error.message : EXPOSURE_SCREEN_COPY.tryAgain,
+            );
+          } finally {
+            setDeletingDay(false);
+          }
+        },
+      },
+    ]);
+  };
 
   useEffect(() => {
     refreshRef.current = refresh;
@@ -93,6 +126,9 @@ const ExposurePersonDays: React.FC<Props> = ({
       formatDateLabel={date => formatHkDateLabel(date, todayKey)}
       variant="compact"
       importingHint={jobStatus ? EXPOSURE_SCREEN_COPY.importing : undefined}
+      onDeleteDay={confirmDeleteDay}
+      deletingDay={deletingDay}
+      deleteDisabled={!!jobStatus}
     />
   );
 };

@@ -5,6 +5,7 @@ import { exposureDataProvider } from '../data/exposure';
 import { splitExposureReportByDay } from '../utils/splitReportByDay';
 import { DEFAULT_PID } from '../utils/exposurePid';
 import { normalizeExposureIo } from '../config/exposureIoConfig';
+import { toHkDateKey } from '../utils/hkDate';
 
 // The ETL backend is now the source of truth for a pid's full history
 // (GET /exposure/hourly/{pid} returns everything ever ingested, unfiltered
@@ -69,6 +70,20 @@ export const refreshHistoryCache = async (
   return toSortedEntries(map);
 };
 
+// When the owner deletes TODAY, tracking must not send today's earlier
+// pings again (useTodayExposure re-sends the day's pings on every mount),
+// or the deleted day would quietly come back. Pings recorded up to this
+// moment are skipped; tracking after it goes on as usual.
+const TRACKING_DELETED_BEFORE_KEY = 'exposure_tracking_deleted_before';
+
+export const getTrackingDeletedBeforeMs = async (): Promise<number> => {
+  try {
+    return Number(await AsyncStorage.getItem(TRACKING_DELETED_BEFORE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
 // Deletes one day on the backend, then re-fetches so the cache (and the
 // returned history) drops the day too. Throws if the backend delete fails —
 // unlike a refresh, there's no stale-cache fallback that would be honest
@@ -78,6 +93,11 @@ export const deleteHistoryDay = async (
   dateKey: string,
 ): Promise<DailyExposureEntry[]> => {
   await exposureDataProvider.deleteDay(deviceId, dateKey);
+  // Only today needs the marker: a past day's pings are never sent again,
+  // and marking on another day could skip pings not yet sent.
+  if (deviceId === DEFAULT_PID && dateKey === toHkDateKey()) {
+    await AsyncStorage.setItem(TRACKING_DELETED_BEFORE_KEY, String(Date.now()));
+  }
   return refreshHistoryCache(deviceId);
 };
 

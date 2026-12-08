@@ -690,8 +690,7 @@ const ImportTrackModal: React.FC<Props> = ({ visible, onClose, initialPid, onImp
       </View>
 
       <ExposurePersonSheet
-        visible={addingPerson}
-        editing={null}
+        mode={addingPerson ? { kind: 'new' } : null}
         onClose={() => setAddingPerson(false)}
         onSaved={created => setTargetPid(created.id)}
       />

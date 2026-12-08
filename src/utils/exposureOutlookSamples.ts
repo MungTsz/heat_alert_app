@@ -323,7 +323,7 @@ export const EXPOSURE_OUTLOOK_SAMPLES: ExposureOutlookSample[] = [
 ];
 
 // One sample in words — what the card and each row's sheet say — for the
-// snapshot catalogue. Folded rows are listed too, marked as such.
+// snapshot catalogue. The rows behind "Other times" are listed too.
 export const describeOutlookSample = (sample: ExposureOutlookSample): string => {
   const who = sample.who ?? OUTLOOK_SELF;
   const view = outlookCardViewFor(sample.state, sample.person, sample.date, who);
@@ -340,13 +340,14 @@ export const describeOutlookSample = (sample: ExposureOutlookSample): string => 
     const describeRow = (row: OutlookRowView) => {
       lines.push(`- ${row.time} · ${row.item.kind} ${row.item.io} · ${row.place} · ${row.levelLabel}`);
       if (row.action) lines.push(`    → ${row.action}`);
-      const detail = outlookItemDetailFor(row, dayType, sample.person, who);
+      const detail = outlookItemDetailFor(row, dayType);
       lines.push(`    Sheet: ${detail.title} — ${detail.levelPhrase}`);
-      detail.lines.forEach(line => lines.push(`    ${line}`));
+      if (detail.usual) lines.push(`    [Usual ${detail.usual}] [Tomorrow ${detail.expected}] ${EXPOSURE_OUTLOOK_COPY.unit}`);
+      if (detail.meta) lines.push(`    ${detail.meta}`);
     };
     view.warnings.forEach(describeRow);
     if (view.others.length > 0) {
-      lines.push(`[folded] ${EXPOSURE_OUTLOOK_COPY.otherTimes(view.others.length)}`);
+      lines.push(`[button → sheet] ${EXPOSURE_OUTLOOK_COPY.otherTimes(view.others.length)}`);
       view.others.forEach(describeRow);
     }
   }

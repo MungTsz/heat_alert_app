@@ -9,8 +9,7 @@ export type ExposurePersonChip = {
   name: string;
   // How many times this person should watch tomorrow (0 = no badge).
   toWatch: number;
-  // Whether tapping the chip again opens their details (family only — the
-  // owner's details are About you, on the Alerts tab).
+  // Whether tapping the selected chip again opens the person's profile.
   editable: boolean;
 };
 
@@ -24,7 +23,7 @@ type Props = {
 
 // One chip per person ("You" first, then family in the order added), each
 // with tomorrow's count, so a warning for anyone shows without opening
-// their page. A second tap on the selected family chip opens their details.
+// their page. A second tap on the selected chip opens that profile.
 const ExposurePersonChips: React.FC<Props> = ({ chips, selectedId, onSelect, onEdit, onAdd }) => (
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
     {chips.map((chip, index) => {

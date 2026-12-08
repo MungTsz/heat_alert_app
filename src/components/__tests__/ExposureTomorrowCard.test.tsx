@@ -34,12 +34,12 @@ const cardFor = (sample: (typeof EXPOSURE_OUTLOOK_SAMPLES)[number]) => (
   <ExposureTomorrowCard state={sample.state} person={sample.person} date={sample.date} who={sample.who} />
 );
 
-// Opens "Other times" when the card has it.
-const unfold = (renderer: ReactTestRenderer.ReactTestRenderer) => {
-  const toggle = renderer.root.findAll(
-    n => n.props.accessibilityState && 'expanded' in n.props.accessibilityState && typeof n.props.onPress === 'function',
+// Opens the "Other times" sheet when the card has one.
+const openOthers = (renderer: ReactTestRenderer.ReactTestRenderer) => {
+  const button = renderer.root.findAll(
+    n => n.props.testID === 'outlook-other-times' && typeof n.props.onPress === 'function',
   )[0];
-  if (toggle) ReactTestRenderer.act(() => toggle.props.onPress());
+  if (button) ReactTestRenderer.act(() => button.props.onPress());
 };
 
 describe('ExposureTomorrowCard', () => {
@@ -54,13 +54,18 @@ describe('ExposureTomorrowCard', () => {
         expect(texts).toContain(row.place);
         expect(texts).toContain(row.action);
       });
-      // The other times stay folded until asked for.
-      view.others.forEach(row => expect(texts).not.toContain(row.action ?? `never-${row.key}`));
+      // The other times are never on the tab — one button opens them in a
+      // sheet (a Modal Android's back can close).
+      const { Modal } = require('react-native');
+      expect(renderer.root.findAllByType(Modal)).toHaveLength(0);
       if (view.others.length > 0) {
         expect(texts).toContain(EXPOSURE_OUTLOOK_COPY.otherTimes(view.others.length));
-        unfold(renderer);
-        const unfolded = textsOf(renderer);
-        view.others.forEach(row => expect(unfolded).toContain(row.place));
+        openOthers(renderer);
+        const modal = renderer.root.findByType(Modal);
+        expect(typeof modal.props.onRequestClose).toBe('function');
+        const inSheet = textsOf(renderer);
+        expect(inSheet).toContain(EXPOSURE_OUTLOOK_COPY.otherTimesTitle);
+        view.others.forEach(row => expect(inSheet).toContain(row.place));
       }
     } else {
       expect(texts).toContain(view.message);
@@ -71,7 +76,7 @@ describe('ExposureTomorrowCard', () => {
   it('puts a text label beside every coloured marker and every dashed bar', () => {
     EXPOSURE_OUTLOOK_SAMPLES.forEach(sample => {
       const renderer = render(cardFor(sample));
-      unfold(renderer);
+      openOthers(renderer);
       const markers = renderer.root.findAll(
         n => typeof n.props.testID === 'string' && n.props.testID.startsWith('outlook-marker-') && typeof n.type === 'string',
       );
@@ -106,7 +111,17 @@ describe('ExposureTomorrowCard', () => {
     const { Modal } = require('react-native');
     const modal = renderer.root.findByType(Modal);
     expect(typeof modal.props.onRequestClose).toBe('function');
-    expect(textsOf(renderer)).toContain(EXPOSURE_OUTLOOK_COPY.sheetSensitive);
+    const view = outlookCardViewFor(sample.state, sample.person, sample.date);
+    const opened = view.kind === 'rows' ? view.warnings[0] : null;
+    // A short sheet: the title, the level, the two numbers and the action.
+    expect(textsOf(renderer)).toEqual(
+      expect.arrayContaining([
+        EXPOSURE_OUTLOOK_COPY.sheetTitle(opened!.time, opened!.place),
+        EXPOSURE_OUTLOOK_COPY.sheetUsual,
+        EXPOSURE_OUTLOOK_COPY.sheetTomorrow,
+        opened!.action,
+      ]),
+    );
     ReactTestRenderer.act(() => modal.props.onRequestClose());
     expect(renderer.root.findAllByType(Modal)).toHaveLength(0);
   });

@@ -14,8 +14,8 @@ export const EXPOSURE_SCREEN_COPY = {
   // A chip's screen-reader text, with tomorrow's count when there is one.
   personChipA11y: (name: string, toWatch: number) =>
     toWatch > 0 ? `${name}, ${toWatch} to watch tomorrow` : name,
-  // On the selected family chip: tapping it again opens their details.
-  personChipHint: 'Opens their details',
+  // On the selected chip: tapping it again opens the person's settings.
+  personChipHint: 'Opens settings',
   // The switch is right here, so the user never has to go and find it — and
   // the line says plainly that it uses location in the background.
   trackingOffText:
@@ -26,24 +26,44 @@ export const EXPOSURE_SCREEN_COPY = {
   importing: 'Still processing the import — this can take a few minutes.',
   // The selected day's line above its map: "Today · 1.42 %AR·h".
   dayTotal: (value: number) => `${value.toFixed(2)} %AR·h`,
+  // Deleting the selected day (the bin beside its total).
+  deleteDayA11y: (day: string) => `Delete ${day}’s data`,
+  deleteDayTitle: (day: string) => `Delete ${day}?`,
+  deleteDayBody: (day: string, whose: string) =>
+    `Removes ${day} from ${whose} days, including tomorrow’s comparisons. This can’t be undone.`,
+  deleteDayConfirm: 'Delete',
+  cancel: 'Cancel',
+  deleteDayFailed: 'Couldn’t delete this day',
+  tryAgain: 'Please try again.',
+  yourDays: 'your',
+  personDays: (name: string) => `${name}’s`,
   // A report with nothing in it (ExposureReportView) — said plainly, in
   // place of zeros that would look like measurements.
   reportEmpty: 'No exposure data to show for this period.',
 };
 
-// The sheet for adding a family member or changing their details.
+// A person's settings: a family member's name, age range, asthma, labels
+// and delete; the owner's labels (their age and asthma are About you).
 export const EXPOSURE_PERSON_SHEET_COPY = {
   newTitle: 'Someone new',
-  editTitle: (name: string) => `${name}’s details`,
+  editTitle: (name: string) => `${name}’s profile`,
+  ownerTitle: 'Your profile',
   nameLabel: 'Name',
   namePlaceholder: 'e.g. Mum',
   save: 'Save',
+  done: 'Done',
   cancel: 'Cancel',
-  remove: (name: string) => `Remove ${name}`,
-  removeTitle: (name: string) => `Remove ${name}?`,
-  removeBody: (name: string) =>
-    `${name} and their days are removed from this phone. Your saved places are kept.`,
-  removeConfirm: 'Remove',
+  // The owner's age and asthma live in About you (Alerts tab).
+  ownerDetails: 'Age and asthma',
+  ownerDetailsChange: 'Change in About you',
+  labelsTitle: 'Labels',
+  labelsEmpty: 'None yet — add one when you import.',
+  deleteLabelA11y: (label: string) => `Delete label ${label}`,
+  deleteProfile: (name: string) => `Delete ${name}’s profile`,
+  deleteTitle: (name: string) => `Delete ${name}’s profile?`,
+  deleteBody: (name: string) =>
+    `${name}, their days and labels are removed from this phone. This can’t be undone.`,
+  deleteConfirm: 'Delete',
 };
 
 // The import screen's questions: whose days these are, and an optional

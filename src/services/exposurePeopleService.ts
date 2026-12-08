@@ -98,6 +98,13 @@ const readLabels = async (): Promise<Record<string, string[]>> => {
 
 export const getImportLabels = async (pid: string): Promise<string[]> => (await readLabels())[pid] ?? [];
 
+// Drops a label from the pid's list (imports already done keep theirs).
+export const forgetImportLabel = async (pid: string, label: string): Promise<void> => {
+  const labels = await readLabels();
+  labels[pid] = (labels[pid] ?? []).filter(l => l !== label);
+  await AsyncStorage.setItem(LABELS_KEY, JSON.stringify(labels));
+};
+
 // Puts a label first in the pid's list (case-insensitively once), capped.
 export const rememberImportLabel = async (pid: string, label: string): Promise<void> => {
   const clean = label.trim().slice(0, EXPOSURE_PEOPLE_CONFIG.maxLabelLength);

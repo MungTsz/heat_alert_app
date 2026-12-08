@@ -8,7 +8,7 @@ import {
 } from '../services/deviceTrackingService';
 import { exposureDataProvider } from '../data/exposure';
 import { DEFAULT_PID } from '../utils/exposurePid';
-import { refreshHistoryCache } from '../services/exposureHistoryService';
+import { getTrackingDeletedBeforeMs, refreshHistoryCache } from '../services/exposureHistoryService';
 
 // Matches AlertEngine's foreground check cadence — this is a
 // while-the-screen-is-open poll, not a background job.
@@ -33,8 +33,10 @@ export const useTodayExposure = (trackingEnabled: boolean) => {
       // so take a fix now — the report then always reaches "where I am".
       await recordCurrentPosition();
       const locations = await getTodayRawLocations();
+      // Never resend what the user deleted (today, before the delete).
+      const sendAfterMs = Math.max(lastIngestedAtMsRef.current, await getTrackingDeletedBeforeMs());
       const newLocations = locations.filter(
-        location => new Date(location.timestamp).getTime() > lastIngestedAtMsRef.current,
+        location => new Date(location.timestamp).getTime() > sendAfterMs,
       );
 
       if (newLocations.length > 0) {

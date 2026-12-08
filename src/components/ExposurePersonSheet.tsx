@@ -1,5 +1,5 @@
 // src/components/ExposurePersonSheet.tsx
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X } from 'lucide-react-native';
+import { ChevronRight, X } from 'lucide-react-native';
 import AlertPersonQuestions from './alerts/AlertPersonQuestions';
 import { DEFAULT_ALERT_PERSON } from '../config/alertConfig';
 import { EXPOSURE_OUTLOOK_UI } from '../config/exposureOutlookConfig';
@@ -21,47 +21,81 @@ import { ExposurePerson } from '../types/exposure';
 import {
   createExposurePerson,
   deleteExposurePerson,
+  forgetImportLabel,
+  getImportLabels,
   updateExposurePerson,
 } from '../services/exposurePeopleService';
+import { openTab } from '../services/navigationBus';
+import { summarizePerson } from '../utils/alertProfile';
+import { DEFAULT_PID } from '../utils/exposurePid';
+
+// Which profile the sheet is for. The owner's age and asthma are About you
+// (asked once, used everywhere), so their sheet only links there.
+export type ExposurePersonSheetMode =
+  | { kind: 'new' }
+  | { kind: 'family'; person: ExposurePerson }
+  | { kind: 'owner'; person: AlertPerson };
 
 type Props = {
-  visible: boolean;
-  // null = adding someone new.
-  editing: ExposurePerson | null;
+  // null = closed.
+  mode: ExposurePersonSheetMode | null;
   onClose: () => void;
-  // The person as saved (new or changed).
   onSaved?: (person: ExposurePerson) => void;
-  onRemoved?: (id: string) => void;
+  onDeleted?: (id: string) => void;
 };
 
-// A family member's name, age range and asthma — what their Tomorrow card
-// needs to warn at the right level and word its reminders. The same two
-// questions as About you (AlertPersonQuestions), asked about them, and the
-// same rule: an age range must be picked. Removing them sits quietly at the
-// bottom — it isn't what this sheet is for. A Modal with onRequestClose, so
-// Android's back closes it first.
-const ExposurePersonSheet: React.FC<Props> = ({ visible, editing, onClose, onSaved, onRemoved }) => {
+const DANGER = '#D9534F';
+
+// A person's profile on the Exposure tab: a family member's name, age range
+// and asthma (what their Tomorrow card warns and words by — the same two
+// questions as About you, and an age range must be picked), the labels
+// their imports were given (each can be deleted), and deleting the profile.
+// A Modal with onRequestClose, so Android's back closes it first.
+const ExposurePersonSheet: React.FC<Props> = ({ mode, onClose, onSaved, onDeleted }) => {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [person, setPerson] = useState<AlertPerson>(DEFAULT_ALERT_PERSON);
+  const [labels, setLabels] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Each opening starts from the person being edited (or blank).
-  useEffect(() => {
-    if (!visible) return;
-    setName(editing?.name ?? '');
-    setPerson(editing?.person ?? DEFAULT_ALERT_PERSON);
-  }, [visible, editing]);
+  const pid = mode?.kind === 'family' ? mode.person.id : mode?.kind === 'owner' ? DEFAULT_PID : null;
 
-  const canSave = name.trim().length > 0 && person.ageBand !== null && !saving;
+  // Each opening starts from the profile being edited (or blank).
+  useEffect(() => {
+    if (!mode) return;
+    setName(mode.kind === 'family' ? mode.person.name : '');
+    setPerson(mode.kind === 'family' ? mode.person.person ?? DEFAULT_ALERT_PERSON : DEFAULT_ALERT_PERSON);
+  }, [mode]);
+
+  const loadLabels = useCallback(async () => {
+    setLabels(pid ? await getImportLabels(pid) : []);
+  }, [pid]);
+  useEffect(() => {
+    loadLabels();
+  }, [loadLabels]);
+
+  if (!mode) return null;
+
+  const isOwner = mode.kind === 'owner';
+  const canSave = isOwner || (name.trim().length > 0 && person.ageBand !== null && !saving);
+  const title =
+    mode.kind === 'new'
+      ? EXPOSURE_PERSON_SHEET_COPY.newTitle
+      : mode.kind === 'owner'
+        ? EXPOSURE_PERSON_SHEET_COPY.ownerTitle
+        : EXPOSURE_PERSON_SHEET_COPY.editTitle(mode.person.name);
 
   const save = async () => {
     if (!canSave) return;
+    if (mode.kind === 'owner') {
+      onClose();
+      return;
+    }
     setSaving(true);
     try {
-      if (editing) {
-        await updateExposurePerson(editing.id, { name, person });
-        onSaved?.({ ...editing, name: name.trim(), person });
+      if (mode.kind === 'family') {
+        await updateExposurePerson(mode.person.id, { name, person });
+        onSaved?.({ ...mode.person, name: name.trim(), person });
       } else {
         onSaved?.(await createExposurePerson(name, person));
       }
@@ -71,19 +105,26 @@ const ExposurePersonSheet: React.FC<Props> = ({ visible, editing, onClose, onSav
     }
   };
 
-  const remove = () => {
-    if (!editing) return;
+  const deleteLabel = async (label: string) => {
+    if (!pid) return;
+    await forgetImportLabel(pid, label);
+    loadLabels();
+  };
+
+  const deleteProfile = () => {
+    if (mode.kind !== 'family') return;
+    const target = mode.person;
     Alert.alert(
-      EXPOSURE_PERSON_SHEET_COPY.removeTitle(editing.name),
-      EXPOSURE_PERSON_SHEET_COPY.removeBody(editing.name),
+      EXPOSURE_PERSON_SHEET_COPY.deleteTitle(target.name),
+      EXPOSURE_PERSON_SHEET_COPY.deleteBody(target.name),
       [
         { text: EXPOSURE_PERSON_SHEET_COPY.cancel, style: 'cancel' },
         {
-          text: EXPOSURE_PERSON_SHEET_COPY.removeConfirm,
+          text: EXPOSURE_PERSON_SHEET_COPY.deleteConfirm,
           style: 'destructive',
           onPress: async () => {
-            await deleteExposurePerson(editing.id);
-            onRemoved?.(editing.id);
+            await deleteExposurePerson(target.id);
+            onDeleted?.(target.id);
             onClose();
           },
         },
@@ -92,11 +133,11 @@ const ExposurePersonSheet: React.FC<Props> = ({ visible, editing, onClose, onSav
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible animationType="slide" onRequestClose={onClose}>
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {editing ? EXPOSURE_PERSON_SHEET_COPY.editTitle(editing.name) : EXPOSURE_PERSON_SHEET_COPY.newTitle}
+            {title}
           </Text>
           <TouchableOpacity
             onPress={onClose}
@@ -112,19 +153,65 @@ const ExposurePersonSheet: React.FC<Props> = ({ visible, editing, onClose, onSav
           contentContainerStyle={[styles.content, { paddingBottom: 40 + insets.bottom }]}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.label}>{EXPOSURE_PERSON_SHEET_COPY.nameLabel}</Text>
-          <TextInput
-            style={styles.input}
-            value={name}
-            onChangeText={setName}
-            placeholder={EXPOSURE_PERSON_SHEET_COPY.namePlaceholder}
-            placeholderTextColor="#8E8E93"
-            maxLength={EXPOSURE_PEOPLE_CONFIG.maxNameLength}
-            autoFocus={!editing}
-            accessibilityLabel={EXPOSURE_PERSON_SHEET_COPY.nameLabel}
-          />
+          {mode.kind === 'owner' ? (
+            <TouchableOpacity
+              style={styles.linkRow}
+              onPress={() => {
+                onClose();
+                openTab('Alerts');
+              }}
+              accessibilityRole="button"
+            >
+              <View style={styles.linkText}>
+                <Text style={styles.linkTitle}>{EXPOSURE_PERSON_SHEET_COPY.ownerDetails}</Text>
+                <Text style={styles.linkValue}>{summarizePerson(mode.person)}</Text>
+              </View>
+              <Text style={styles.linkAction}>{EXPOSURE_PERSON_SHEET_COPY.ownerDetailsChange}</Text>
+              <ChevronRight size={18} color="#BBB" />
+            </TouchableOpacity>
+          ) : (
+            <>
+              <Text style={styles.label}>{EXPOSURE_PERSON_SHEET_COPY.nameLabel}</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder={EXPOSURE_PERSON_SHEET_COPY.namePlaceholder}
+                placeholderTextColor="#8E8E93"
+                maxLength={EXPOSURE_PEOPLE_CONFIG.maxNameLength}
+                autoFocus={mode.kind === 'new'}
+                accessibilityLabel={EXPOSURE_PERSON_SHEET_COPY.nameLabel}
+              />
+              <AlertPersonQuestions person={person} onChange={setPerson} voice="family" showAlertLevels={false} />
+            </>
+          )}
 
-          <AlertPersonQuestions person={person} onChange={setPerson} voice="family" showAlertLevels={false} />
+          {mode.kind !== 'new' && (
+            <>
+              <Text style={[styles.label, styles.section]}>{EXPOSURE_PERSON_SHEET_COPY.labelsTitle}</Text>
+              {labels.length === 0 ? (
+                <Text style={styles.muted}>{EXPOSURE_PERSON_SHEET_COPY.labelsEmpty}</Text>
+              ) : (
+                <View style={styles.chips}>
+                  {labels.map(label => (
+                    <View key={label} style={styles.chip}>
+                      <Text style={styles.chipText} numberOfLines={1}>
+                        {label}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => deleteLabel(label)}
+                        hitSlop={12}
+                        accessibilityRole="button"
+                        accessibilityLabel={EXPOSURE_PERSON_SHEET_COPY.deleteLabelA11y(label)}
+                      >
+                        <X size={14} color="#636366" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
 
           <TouchableOpacity
             style={[styles.saveButton, !canSave && styles.disabled]}
@@ -133,12 +220,14 @@ const ExposurePersonSheet: React.FC<Props> = ({ visible, editing, onClose, onSav
             accessibilityRole="button"
             accessibilityState={{ disabled: !canSave }}
           >
-            <Text style={styles.saveText}>{EXPOSURE_PERSON_SHEET_COPY.save}</Text>
+            <Text style={styles.saveText}>
+              {isOwner ? EXPOSURE_PERSON_SHEET_COPY.done : EXPOSURE_PERSON_SHEET_COPY.save}
+            </Text>
           </TouchableOpacity>
 
-          {editing && (
-            <TouchableOpacity style={styles.removeButton} onPress={remove} accessibilityRole="button">
-              <Text style={styles.removeText}>{EXPOSURE_PERSON_SHEET_COPY.remove(editing.name)}</Text>
+          {mode.kind === 'family' && (
+            <TouchableOpacity style={styles.deleteButton} onPress={deleteProfile} accessibilityRole="button">
+              <Text style={styles.deleteText}>{EXPOSURE_PERSON_SHEET_COPY.deleteProfile(mode.person.name)}</Text>
             </TouchableOpacity>
           )}
         </ScrollView>
@@ -160,6 +249,8 @@ const styles = StyleSheet.create({
   headerTitle: { flexShrink: 1, fontSize: 18, fontWeight: '700', color: '#1C1C1E' },
   content: { paddingHorizontal: 20 },
   label: { fontSize: 16, fontWeight: '700', color: '#222', marginBottom: 8 },
+  section: { marginTop: 24 },
+  muted: { fontSize: 13, color: '#8E8E93' },
   input: {
     minHeight: 44,
     paddingHorizontal: 12,
@@ -169,9 +260,34 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
     marginBottom: 12,
   },
+  linkRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  linkText: { flex: 1 },
+  linkTitle: { fontSize: 15, fontWeight: '600', color: '#1C1C1E' },
+  linkValue: { fontSize: 13, color: '#636366', marginTop: 2 },
+  linkAction: { fontSize: 13, fontWeight: '600', color: EXPOSURE_OUTLOOK_UI.accentColor },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    maxWidth: 220,
+  },
+  chipText: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: '#1C1C1E' },
   saveButton: {
     minHeight: 48,
-    marginTop: 24,
+    marginTop: 28,
     borderRadius: 12,
     backgroundColor: EXPOSURE_OUTLOOK_UI.accentColor,
     alignItems: 'center',
@@ -179,8 +295,17 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.5 },
   saveText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-  removeButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
-  removeText: { fontSize: 14, fontWeight: '600', color: '#8E8E93' },
+  deleteButton: {
+    minHeight: 48,
+    marginTop: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: DANGER,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteText: { fontSize: 15, fontWeight: '600', color: DANGER },
 });
 
 export default ExposurePersonSheet;

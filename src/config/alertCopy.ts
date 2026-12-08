@@ -843,8 +843,9 @@ export const EXPOSURE_OUTLOOK_COPY = {
     much_higher: 'much higher than',
   } as Record<ExposureOutlookRankedLevel, string>,
   verdictNone: 'No forecast for the usual times yet',
-  // The collapsed rows that aren't warnings.
+  // The rows that aren't warnings, in a sheet of their own.
   otherTimes: (count: number) => `Other times (${count})`,
+  otherTimesTitle: 'Other times tomorrow',
   // States without rows.
   computing: 'Working out tomorrow…',
   slow: 'Taking longer than usual. Pull down to check again.',
@@ -864,11 +865,10 @@ export const EXPOSURE_OUTLOOK_COPY = {
   // "weekdays" / "weekend days" — for counts ("4 of 6 weekdays").
   dayTypeDays: { weekday: 'weekdays', weekend: 'weekend days' } as Record<ExposureDayType, string>,
   dayTypeDaysUnknown: 'days',
-  // Footer: "Based on your usual weekdays".
-  basedOn: (whose: string, days: string) => `Based on ${whose} usual ${days}`,
-  forecastNote: 'Forecast — may change.',
-  // "Updated 6:05 pm"
-  updatedAt: (clock: string) => `Updated ${clock}`,
+  // The card's one footer line: "Compared with your usual weekdays ·
+  // forecast 6:05 pm".
+  footer: (whose: string, days: string, clock: string | null) =>
+    `Compared with ${whose} usual ${days} · forecast${clock ? ` ${clock}` : ''}`,
   // What a screen reader says for one row (with its action on a warning).
   rowA11y: (time: string, place: string, level: string, action: string | null) =>
     `${time}, ${place}, ${level}${action ? `. ${action}` : ''}`,
@@ -904,19 +904,21 @@ export const EXPOSURE_OUTLOOK_COPY = {
     family: (name: string) => `Make sure ${name} has an inhaler with them.`,
   },
   // ---- The item sheet (ExposureOutlookItemSheet) ----
+  // Numbers, a picture and one action — no paragraphs. The bar shows the
+  // usual range and tomorrow's dot; the two tiles name them.
   sheetTitle: (time: string, place: string) => `${time} · ${place}`,
-  sheetRangeMeaning: (whose: string) =>
-    `The grey band is ${whose} usual range here at this time: on half of ${whose} past days like tomorrow, the exposure was inside it. The dot is what the forecast expects tomorrow.`,
-  // Numbers already rounded; the same %AR·h unit as the day's total.
-  sheetValues: (low: string, high: string, expected: string) =>
-    `Usually ${low} to ${high} %AR·h here. Tomorrow: about ${expected} %AR·h.`,
-  sheetNoValues: 'There is no forecast for this time yet, so it can’t be compared.',
-  sheetBasedOnDays: (count: number, days: string) => `Based on ${count} past ${days}.`,
-  sheetLeadTime: (hours: number) =>
-    `Forecast made about ${hours} ${hours === 1 ? 'hour' : 'hours'} ahead. Forecasts further ahead change more.`,
-  sheetSensitive: 'Children, older adults and people with asthma are warned one level earlier.',
-  // "Mum is warned from “Higher”."
-  sheetWarnFrom: (subjectIs: string, level: string) => `${subjectIs} warned from “${level}”.`,
+  sheetUsual: 'Usual',
+  sheetTomorrow: 'Tomorrow',
+  // The same %AR·h unit as the day's total.
+  unit: '%AR·h',
+  // "1.20–1.80"
+  sheetRange: (low: string, high: string) => `${low}–${high}`,
+  sheetNoForecast: 'No forecast for this time yet',
+  // The one small line under the tiles: "9 past weekdays · forecast 18 h ahead".
+  sheetPastDays: (count: number, days: string) => `${count} past ${days}`,
+  sheetLead: (hours: number) => `forecast ${hours} h ahead`,
+  metaSeparator: ' · ',
+  back: 'Back',
   close: 'Close',
 };
 

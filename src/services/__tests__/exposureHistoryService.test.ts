@@ -17,9 +17,11 @@ jest.mock('../../data/exposure', () => ({
 
 import {
   deleteHistoryDay,
+  getTrackingDeletedBeforeMs,
   refreshHistoryCache,
   getCachedDailyExposureHistory,
 } from '../exposureHistoryService';
+import { toHkDateKey } from '../../utils/hkDate';
 import { exposureDataProvider } from '../../data/exposure';
 import { ExposureReport, ExposureSegmentResult } from '../../types/exposure';
 
@@ -91,6 +93,21 @@ describe('exposureHistoryService', () => {
 
     expect((await getCachedDailyExposureHistory('local-device'))[0].report.totalExposure).toBe(5);
     expect((await getCachedDailyExposureHistory('device-abc'))[0].report.totalExposure).toBe(3);
+  });
+
+  it('deleting the owner’s today stops tracking from sending today’s earlier pings again', async () => {
+    mockedDeleteDay.mockResolvedValue(undefined);
+    mockedGetHourlyReport.mockResolvedValue(reportFrom([]));
+    expect(await getTrackingDeletedBeforeMs()).toBe(0);
+
+    // A past day, or someone else's today, leaves tracking alone.
+    await deleteHistoryDay('local-device', '2020-01-01');
+    await deleteHistoryDay('person-1', toHkDateKey());
+    expect(await getTrackingDeletedBeforeMs()).toBe(0);
+
+    const before = Date.now();
+    await deleteHistoryDay('local-device', toHkDateKey());
+    expect(await getTrackingDeletedBeforeMs()).toBeGreaterThanOrEqual(before);
   });
 
   it('deleteHistoryDay deletes on the backend, then re-caches without that day', async () => {

@@ -19,6 +19,7 @@ import {
   createExposurePerson,
   deleteExposurePerson,
   getExposurePeople,
+  forgetImportLabel,
   getImportLabels,
   rememberImportLabel,
   subscribeExposurePeople,
@@ -79,6 +80,8 @@ describe('exposurePeopleService', () => {
     await rememberImportLabel('local-device', ' garmin ');
     await rememberImportLabel('local-device', '   ');
     expect(await getImportLabels('local-device')).toEqual(['garmin', 'Phone export']);
+    await forgetImportLabel('local-device', 'garmin');
+    expect(await getImportLabels('local-device')).toEqual(['Phone export']);
 
     for (let i = 0; i < EXPOSURE_PEOPLE_CONFIG.maxLabelsPerPerson + 2; i++) {
       await rememberImportLabel('local-device', `Label ${i}`);

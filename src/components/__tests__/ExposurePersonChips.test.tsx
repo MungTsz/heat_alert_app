@@ -10,7 +10,7 @@ import ExposurePersonChips, { ExposurePersonChip } from '../ExposurePersonChips'
 import { EXPOSURE_SCREEN_COPY } from '../../config/exposureScreenConfig';
 
 const CHIPS: ExposurePersonChip[] = [
-  { id: 'local-device', name: 'You', toWatch: 0, editable: false },
+  { id: 'local-device', name: 'You', toWatch: 0, editable: true },
   { id: 'person-1', name: 'Mum', toWatch: 2, editable: true },
 ];
 
@@ -36,7 +36,7 @@ describe('ExposurePersonChips', () => {
     expect(chip('You').props.accessibilityLabel).toBe('You');
   });
 
-  it('selects a person, and opens a family member’s details on a second tap', () => {
+  it('selects a person, and opens their profile on a second tap', () => {
     const first = render('local-device');
     ReactTestRenderer.act(() => first.chip('Mum').props.onPress());
     expect(first.handlers.onSelect).toHaveBeenCalledWith('person-1');
@@ -47,10 +47,9 @@ describe('ExposurePersonChips', () => {
     expect(second.handlers.onEdit).toHaveBeenCalledWith('person-1');
   });
 
-  it('never opens details for "You" (About you lives on the Alerts tab)', () => {
+  it('opens "You" too, for its labels', () => {
     const { chip, handlers } = render('local-device');
     ReactTestRenderer.act(() => chip('You').props.onPress());
-    expect(handlers.onEdit).not.toHaveBeenCalled();
-    expect(handlers.onSelect).toHaveBeenCalledWith('local-device');
+    expect(handlers.onEdit).toHaveBeenCalledWith('local-device');
   });
 });

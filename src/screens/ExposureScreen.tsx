@@ -8,7 +8,7 @@ import ImportProgressBanner from '../components/ImportProgressBanner';
 import ExposureTomorrowCard from '../components/ExposureTomorrowCard';
 import ExposurePersonChips, { ExposurePersonChip } from '../components/ExposurePersonChips';
 import ExposurePersonDays from '../components/ExposurePersonDays';
-import ExposurePersonSheet from '../components/ExposurePersonSheet';
+import ExposurePersonSheet, { ExposurePersonSheetMode } from '../components/ExposurePersonSheet';
 import ExposureOutlookWatcher, { ExposureOutlookEntry } from '../components/ExposureOutlookWatcher';
 import { useTodayExposure } from '../hooks/useTodayExposure';
 import { useExposureTrackingSettings } from '../hooks/useExposureTrackingSettings';
@@ -82,7 +82,7 @@ const ExposureScreen = () => {
         id: p.id,
         name: p.name,
         toWatch: outlooks[p.id] ? outlookWarningCount(outlooks[p.id].state, personOfPid(p.id)) : 0,
-        editable: p.id !== DEFAULT_PID,
+        editable: true,
       })),
     [people, outlooks, personOfPid],
   );
@@ -98,8 +98,11 @@ const ExposureScreen = () => {
   const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
   const [importOpen, setImportOpen] = useState(false);
-  // undefined = closed; null = adding someone new.
-  const [personSheet, setPersonSheet] = useState<ExposurePerson | null | undefined>(undefined);
+  const [personSheet, setPersonSheet] = useState<ExposurePersonSheetMode | null>(null);
+  const openProfile = (id: string) => {
+    const family = people.find(p => p.id === id);
+    setPersonSheet(family ? { kind: 'family', person: family } : { kind: 'owner', person: owner });
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -128,8 +131,8 @@ const ExposureScreen = () => {
           chips={chips}
           selectedId={pid}
           onSelect={setSelectedPid}
-          onEdit={id => setPersonSheet(people.find(p => p.id === id) ?? undefined)}
-          onAdd={() => setPersonSheet(null)}
+          onEdit={openProfile}
+          onAdd={() => setPersonSheet({ kind: 'new' })}
         />
 
         <ImportProgressBanner />
@@ -165,6 +168,7 @@ const ExposureScreen = () => {
           trackingOn={trackingEnabled}
           todayReport={isYou && trackingEnabled ? todayReport : null}
           todayLoading={isYou && trackingEnabled && todayLoading}
+          onDayDeleted={isYou ? refreshToday : undefined}
           refreshRef={daysRefreshRef}
         />
       </ScrollView>
@@ -179,11 +183,10 @@ const ExposureScreen = () => {
         }}
       />
       <ExposurePersonSheet
-        visible={personSheet !== undefined}
-        editing={personSheet ?? null}
-        onClose={() => setPersonSheet(undefined)}
+        mode={personSheet}
+        onClose={() => setPersonSheet(null)}
         onSaved={saved => setSelectedPid(saved.id)}
-        onRemoved={() => setSelectedPid(DEFAULT_PID)}
+        onDeleted={() => setSelectedPid(DEFAULT_PID)}
       />
     </SafeAreaView>
   );

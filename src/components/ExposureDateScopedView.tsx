@@ -35,6 +35,12 @@ type Props = {
   // workspace to explain that an import is still processing in the
   // background rather than reading as a failed/empty import.
   importingHint?: string;
+  // Deletes a day with data (the bin on the selected day); hidden when not
+  // given. deletingDay = that delete in progress; deleteDisabled = not
+  // allowed now (an import running for this person).
+  onDeleteDay?: (date: string) => void;
+  deletingDay?: boolean;
+  deleteDisabled?: boolean;
 };
 
 // The weekly chart + selected-day branching shared by the main Exposure
@@ -53,6 +59,9 @@ const ExposureDateScopedView: React.FC<Props> = ({
   formatDateLabel,
   variant = 'full',
   importingHint,
+  onDeleteDay,
+  deletingDay = false,
+  deleteDisabled = false,
 }) => {
   const reportsByDate = useMemo(
     () => new Map(history.map(entry => [entry.date, entry.report])),
@@ -126,6 +135,9 @@ const ExposureDateScopedView: React.FC<Props> = ({
         report={report}
         hourlyChart={hourlyPager}
         title={formatDateLabel(selectedDate)}
+        onDelete={onDeleteDay ? () => onDeleteDay(selectedDate) : undefined}
+        deleting={deletingDay}
+        deleteDisabled={deleteDisabled}
       />
     ) : (
       <ExposureReportView report={report} title={title} hourlyChart={hourlyPager} />
