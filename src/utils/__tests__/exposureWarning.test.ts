@@ -1,4 +1,12 @@
-import { composeExposureWarning, ExposureWarningEntry, ExposureWarningSubject, recentToTell } from '../exposureWarning';
+import {
+  composeExposureMorning,
+  composeExposureWarning,
+  ExposureWarningEntry,
+  ExposureWarningSubject,
+  MorningEntry,
+  recentToTell,
+  toldTimeOf,
+} from '../exposureWarning';
 import { outlookRowViewFor } from '../exposureOutlookView';
 import { PersistentExposure, exposureLevelOf } from '../exposureLevel';
 import { ALERT_MESSAGE_CONFIG } from '../../config/alertConfig';
@@ -91,6 +99,40 @@ describe('composeExposureWarning', () => {
   it('matches the reviewed wording', () => {
     const catalogue = SCENARIOS.map(([name, entries]) => {
       const m = composeExposureWarning(entries)!;
+      return `## ${name}\n${m.title}\n${m.body}`;
+    }).join('\n\n');
+    expect(`\n${catalogue}\n`).toMatchSnapshot();
+  });
+});
+
+describe('composeExposureMorning', () => {
+  const told = (subject: ExposureWarningSubject, items: ExposureOutlookItem[]) => rows(subject, items).map(toldTimeOf);
+  const morning = (subject: ExposureWarningSubject, today: ExposureOutlookItem[], toldItems: ExposureOutlookItem[]): MorningEntry => ({
+    subject,
+    today: rows(subject, today),
+    told: told(subject, toldItems),
+  });
+  const MORNING: [string, MorningEntry[]][] = [
+    ['still to watch, you', [morning(YOU, [YOUR_WALK], [YOUR_WALK])]],
+    ['new overnight, Mum', [morning(MUM, [MUM_MARKET], [])]],
+    ['back to usual, Mum (the name said once)', [morning(MUM, [], [MUM_WALK, MUM_MARKET])]],
+    ['back to usual, everyone', [morning(YOU, [], [YOUR_WALK]), morning(MUM, [], [MUM_WALK, MUM_MARKET])]],
+    ['some still, some back to usual', [morning(YOU, [YOUR_WALK], [YOUR_WALK]), morning(MUM, [MUM_MARKET], [MUM_WALK, MUM_MARKET])]],
+  ];
+
+  it('says nothing when nothing was told and nothing is to watch', () => {
+    expect(composeExposureMorning([morning(YOU, [], []), morning(MUM, [], [])])).toBeNull();
+  });
+
+  it('keeps every morning message within the push body limit', () => {
+    MORNING.forEach(([, entries]) =>
+      expect(composeExposureMorning(entries)!.body.length).toBeLessThanOrEqual(ALERT_MESSAGE_CONFIG.pushBodyMaxChars),
+    );
+  });
+
+  it('matches the reviewed wording', () => {
+    const catalogue = MORNING.map(([name, entries]) => {
+      const m = composeExposureMorning(entries)!;
       return `## ${name}\n${m.title}\n${m.body}`;
     }).join('\n\n');
     expect(`\n${catalogue}\n`).toMatchSnapshot();

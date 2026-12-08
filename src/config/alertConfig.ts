@@ -276,4 +276,6 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   // Opt-in: nothing is sent until the user agrees.
   exposureWarnings: false,
   exposureWarningsAsked: false,
+  // Once agreed, everyone is included until switched off one by one.
+  exposureWarningsForMe: true,
 };

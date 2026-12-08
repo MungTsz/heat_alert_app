@@ -31,6 +31,7 @@ jest.mock('../notificationService', () => ({
 }));
 
 import { runExposureWarningCheck } from '../exposureWarningService';
+import { getExposurePeople } from '../exposurePeopleService';
 import { exposureDataProvider } from '../../data/exposure';
 import { displayExposureWarning } from '../notificationService';
 import { DEFAULT_NOTIFICATION_SETTINGS } from '../../config/alertConfig';
@@ -44,7 +45,7 @@ const SEND_AT = Date.UTC(2026, 11, 8, 11, 30);
 const MINUTE = 60 * 1000;
 const ON = { ...DEFAULT_NOTIFICATION_SETTINGS, exposureWarnings: true, exposureWarningsAsked: true };
 
-const outlook = (status: ExposureOutlook['status']): ExposureOutlook => ({
+const outlook = (status: ExposureOutlook['status'], level: 'much_higher' | 'usual' = 'much_higher'): ExposureOutlook => ({
   date: '2026-12-09',
   status,
   dayType: 'weekday',
@@ -61,10 +62,12 @@ const outlook = (status: ExposureOutlook['status']): ExposureOutlook => ({
       usual: { p25: 1, p50: 1.2, p75: 1.4 },
       usualDays: 6,
       expected: 3,
-      level: 'much_higher',
+      level,
     },
   ],
 });
+// 07:30 HK on 9 Dec = 23:30 UTC on 8 Dec.
+const MORNING_AT = Date.UTC(2026, 11, 8, 23, 30);
 
 describe('runExposureWarningCheck', () => {
   beforeEach(() => {
@@ -93,6 +96,39 @@ describe('runExposureWarningCheck', () => {
 
     await runExposureWarningCheck(SEND_AT + 10 * MINUTE, ON);
     expect(display).toHaveBeenCalledTimes(1);
+  });
+
+  it('in the morning, says a told time still stands — or that it is back to usual', async () => {
+    getOutlook.mockResolvedValue(outlook('ready'));
+    await runExposureWarningCheck(SEND_AT + MINUTE, ON);
+    expect(display).toHaveBeenCalledTimes(1);
+
+    await runExposureWarningCheck(MORNING_AT + MINUTE, ON);
+    expect(display).toHaveBeenCalledTimes(2);
+    expect(display.mock.calls[1][0].title).toBe('Today: 12NN walk still to watch');
+    // Once a morning.
+    await runExposureWarningCheck(MORNING_AT + 20 * MINUTE, ON);
+    expect(display).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells "back to usual" when last night’s time no longer reaches the level', async () => {
+    getOutlook.mockResolvedValue(outlook('ready'));
+    await runExposureWarningCheck(SEND_AT + MINUTE, ON);
+    getOutlook.mockResolvedValue(outlook('ready', 'usual'));
+    await runExposureWarningCheck(MORNING_AT + MINUTE, ON);
+    expect(display.mock.calls[1][0]).toMatchObject({ title: 'Today: back to usual' });
+    expect(display.mock.calls[1][0].body).toContain('The 12NN walk is no longer expected higher');
+  });
+
+  it('includes only the people whose own switch is on', async () => {
+    (getExposurePeople as jest.Mock).mockResolvedValueOnce([
+      { id: 'person-mum', name: 'Mum', createdAt: 1, person: { ageBand: 'older', hasAsthma: true } },
+      { id: 'person-dad', name: 'Dad', createdAt: 2, warnings: false },
+    ]);
+    getOutlook.mockResolvedValue(outlook('ready'));
+    await runExposureWarningCheck(SEND_AT + MINUTE, { ...ON, exposureWarningsForMe: false });
+    expect(getOutlook.mock.calls.map(c => c[0])).toEqual(['person-mum']);
+    expect(display.mock.calls[0][0]).toMatchObject({ title: 'Mum tomorrow: 12NN walk to watch', pid: 'person-mum' });
   });
 
   it('waits for an outlook still being worked out, but not for ever', async () => {

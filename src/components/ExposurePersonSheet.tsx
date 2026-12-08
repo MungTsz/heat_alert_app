@@ -13,6 +13,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, X } from 'lucide-react-native';
 import AlertPersonQuestions from './alerts/AlertPersonQuestions';
+import SettingsToggleRow from './SettingsToggleRow';
+import { EXPOSURE_WARNING_COPY } from '../config/alertCopy';
+import { useNotificationSettings } from '../hooks/useNotificationSettings';
+import { ensureNotificationSetup } from '../services/notificationService';
 import { DEFAULT_ALERT_PERSON } from '../config/alertConfig';
 import { EXPOSURE_OUTLOOK_UI } from '../config/exposureOutlookConfig';
 import { EXPOSURE_PEOPLE_CONFIG, EXPOSURE_PERSON_SHEET_COPY } from '../config/exposureScreenConfig';
@@ -23,6 +27,7 @@ import {
   deleteExposurePerson,
   forgetImportLabel,
   getImportLabels,
+  setExposurePersonWarnings,
   updateExposurePerson,
 } from '../services/exposurePeopleService';
 import { openTab } from '../services/navigationBus';
@@ -57,6 +62,10 @@ const ExposurePersonSheet: React.FC<Props> = ({ mode, onClose, onSaved, onDelete
   const [person, setPerson] = useState<AlertPerson>(DEFAULT_ALERT_PERSON);
   const [labels, setLabels] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // This person's own switch within the exposure warnings: the owner's in
+  // settings, a family member's on their profile (absent = on).
+  const { settings, update } = useNotificationSettings();
+  const [familyWarnings, setFamilyWarnings] = useState(true);
 
   const pid = mode?.kind === 'family' ? mode.person.id : mode?.kind === 'owner' ? DEFAULT_PID : null;
 
@@ -65,6 +74,7 @@ const ExposurePersonSheet: React.FC<Props> = ({ mode, onClose, onSaved, onDelete
     if (!mode) return;
     setName(mode.kind === 'family' ? mode.person.name : '');
     setPerson(mode.kind === 'family' ? mode.person.person ?? DEFAULT_ALERT_PERSON : DEFAULT_ALERT_PERSON);
+    setFamilyWarnings(mode.kind === 'family' ? mode.person.warnings !== false : true);
   }, [mode]);
 
   const loadLabels = useCallback(async () => {
@@ -103,6 +113,22 @@ const ExposurePersonSheet: React.FC<Props> = ({ mode, onClose, onSaved, onDelete
     } finally {
       setSaving(false);
     }
+  };
+
+  const warningsOn = mode.kind === 'owner' ? settings.exposureWarningsForMe : familyWarnings;
+  const setWarnings = async (on: boolean) => {
+    if (mode.kind === 'owner') {
+      await update({ exposureWarningsForMe: on });
+    } else if (mode.kind === 'family') {
+      setFamilyWarnings(on);
+      await setExposurePersonWarnings(mode.person.id, on);
+    }
+  };
+  // The warnings as a whole need the user's agreement first (and the
+  // phone's notification permission).
+  const turnOnAll = async () => {
+    await ensureNotificationSetup().catch(() => {});
+    await update({ exposureWarnings: true, exposureWarningsAsked: true });
   };
 
   const deleteLabel = async (label: string) => {
@@ -187,6 +213,28 @@ const ExposurePersonSheet: React.FC<Props> = ({ mode, onClose, onSaved, onDelete
           )}
 
           {mode.kind !== 'new' && (
+            <View style={[styles.section, styles.switchCard]}>
+              {settings.exposureWarnings ? (
+                <SettingsToggleRow
+                  label={EXPOSURE_WARNING_COPY.personSwitchLabel(
+                    mode.kind === 'family' ? mode.person.name : null,
+                  )}
+                  description={EXPOSURE_WARNING_COPY.personSwitchDescription}
+                  value={warningsOn}
+                  onValueChange={setWarnings}
+                />
+              ) : (
+                <View style={styles.allOff}>
+                  <Text style={styles.muted}>{EXPOSURE_WARNING_COPY.allOff}</Text>
+                  <TouchableOpacity onPress={turnOnAll} hitSlop={10} accessibilityRole="button">
+                    <Text style={styles.linkAction}>{EXPOSURE_WARNING_COPY.allOffAction}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
+
+          {mode.kind !== 'new' && (
             <>
               <Text style={[styles.label, styles.section]}>{EXPOSURE_PERSON_SHEET_COPY.labelsTitle}</Text>
               {labels.length === 0 ? (
@@ -250,6 +298,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20 },
   label: { fontSize: 16, fontWeight: '700', color: '#222', marginBottom: 8 },
   section: { marginTop: 24 },
+  switchCard: { backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 4 },
+  allOff: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   muted: { fontSize: 13, color: '#8E8E93' },
   input: {
     minHeight: 44,

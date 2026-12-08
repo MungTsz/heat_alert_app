@@ -35,6 +35,7 @@ export const normalizeNotificationSettings = (stored: unknown): NotificationSett
     noEventDays: s.noEventDays ?? d.noEventDays,
     exposureWarnings: s.exposureWarnings ?? d.exposureWarnings,
     exposureWarningsAsked: s.exposureWarningsAsked ?? d.exposureWarningsAsked,
+    exposureWarningsForMe: s.exposureWarningsForMe ?? d.exposureWarningsForMe,
   };
 };
 

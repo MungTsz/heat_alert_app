@@ -1000,6 +1000,23 @@ export const EXPOSURE_WARNING_COPY = {
   // ① + ② in one message: these days lead, tomorrow is one line.
   mergedTomorrowLine: (count: number, forWhom: string) =>
     `Tomorrow: ${count} ${count === 1 ? 'time' : 'times'} to watch${forWhom}.`,
+  // ---- The morning update (07:30) ----
+  // "Today: 12NN walk still to watch" (told last night) / "… to watch" (new).
+  morningOneTitle: (time: string, what: string, still: boolean) =>
+    `Today: ${time} ${what} ${still ? 'still ' : ''}to watch`,
+  morningOneTitleFamily: (name: string, time: string, what: string, still: boolean) =>
+    `${name} today: ${time} ${what} ${still ? 'still ' : ''}to watch`,
+  morningManyTitle: (count: number, forWhom: string) => `Today: ${count} times to watch${forWhom}`,
+  morningEasedTitle: 'Today: back to usual',
+  // "The 12NN walk", "Mum’s 7AM walk"
+  easedOwn: (time: string, what: string) => `the ${time} ${what}`,
+  easedFamily: (name: string, time: string, what: string) => `${name}’s ${time} ${what}`,
+  easedSameFamily: (time: string, what: string) => `${time} ${what}`,
+  easedBody: (names: string, many: boolean) =>
+    `${names} ${many ? 'are' : 'is'} no longer expected higher. No need to change plans.`,
+  easedAllBody: (count: number) => `All ${count} times from last night are back to usual. No need to change plans.`,
+  // In a message that still has times to watch.
+  easedLine: (names: string) => `Back to usual: ${names}.`,
   // The tab's own "these days" banner and the day's level chip.
   bannerTitle: (level: string, days: number) => `${level} ${days} days in a row`,
   dayLevelA11y: (level: string, aqhi: string) => `${level}, like AQHI ${aqhi}`,
@@ -1010,7 +1027,12 @@ export const EXPOSURE_WARNING_COPY = {
   consentNo: 'Not now',
   settingLabel: 'Exposure warnings',
   settingDescription:
-    'Tomorrow’s times to watch, and days in a row of high exposure, for you and your family. At the evening heads-up time.',
+    'Tomorrow’s times to watch and days in a row of high exposure, for you and your family. At the evening heads-up time, with a morning update when something has changed.',
+  // Each person's own switch, on their profile.
+  personSwitchLabel: (name: string | null) => (name ? `Warnings for ${name}` : 'Warnings for you'),
+  personSwitchDescription: 'Tomorrow’s times to watch and days in a row of high exposure.',
+  allOff: 'Exposure warnings are off.',
+  allOffAction: 'Turn on',
 };
 
 // "you", "you and Mum", "you, Mum and Dad".

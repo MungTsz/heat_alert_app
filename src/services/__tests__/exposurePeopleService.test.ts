@@ -22,6 +22,7 @@ import {
   forgetImportLabel,
   getImportLabels,
   rememberImportLabel,
+  setExposurePersonWarnings,
   subscribeExposurePeople,
   updateExposurePerson,
 } from '../exposurePeopleService';
@@ -60,6 +61,13 @@ describe('exposurePeopleService', () => {
     unsubscribe();
     expect(listener).toHaveBeenCalled();
     expect((await getExposurePeople())[0]).toMatchObject({ id: mum.id, name: 'Mama', person: OLDER_ASTHMA });
+  });
+
+  it('keeps each person’s own warnings switch', async () => {
+    const mum = await createExposurePerson('Mum', OLDER_ASTHMA);
+    expect((await getExposurePeople())[0].warnings).toBeUndefined(); // absent = on
+    await setExposurePersonWarnings(mum.id, false);
+    expect((await getExposurePeople())[0].warnings).toBe(false);
   });
 
   it('removes a person with their cached days and labels', async () => {

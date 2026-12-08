@@ -81,4 +81,7 @@ export type NotificationSettings = {
   // answer can be changed later in the Alerts tab).
   exposureWarnings: boolean;
   exposureWarningsAsked: boolean;
+  // The owner's own switch within them (each family member has theirs on
+  // their ExposurePerson) — e.g. warnings for Mum only.
+  exposureWarningsForMe: boolean;
 };

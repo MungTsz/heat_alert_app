@@ -225,4 +225,8 @@ export type ExposurePerson = {
   // Absent on people converted from the earlier "devices", read as
   // DEFAULT_ALERT_PERSON until their details are filled in.
   person?: AlertPerson;
+  // Whether the exposure warnings include them (their own switch). Absent
+  // = on; the warnings as a whole still need the user's agreement
+  // (NotificationSettings.exposureWarnings).
+  warnings?: boolean;
 };

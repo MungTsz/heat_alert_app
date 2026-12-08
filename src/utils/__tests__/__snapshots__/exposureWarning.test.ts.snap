@@ -1,5 +1,34 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
+exports[`composeExposureMorning matches the reviewed wording 1`] = `
+"
+## still to watch, you
+Today: 12NN walk still to watch
+Queen’s Road Central — much higher than your usual.
+Take a quieter street, or go by MTR.
+
+## new overnight, Mum
+Mum today: 11AM time outdoors to watch
+Much higher than Mum’s usual.
+Remind Mum to spend less time outdoors at this time. Make sure Mum has an inhaler with them.
+
+## back to usual, Mum (the name said once)
+Today: back to usual
+Mum’s 7AM walk and 11AM time outdoors are no longer expected higher. No need to change plans.
+
+## back to usual, everyone
+Today: back to usual
+All 3 times from last night are back to usual. No need to change plans.
+
+## some still, some back to usual
+Today: 2 times to watch for you and Mum
+Mum · 11AM time outdoors (much higher)
+You · 12NN walk, Queen’s Road Central (much higher)
+Back to usual: Mum’s 7AM walk.
+Tap for what to do.
+"
+`;
+
 exports[`composeExposureWarning matches the reviewed wording 1`] = `
 "
 ## ① one time, you

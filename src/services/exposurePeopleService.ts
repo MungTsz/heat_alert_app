@@ -75,6 +75,12 @@ export const updateExposurePerson = async (
   );
 };
 
+// Their own switch within the exposure warnings.
+export const setExposurePersonWarnings = async (id: string, warnings: boolean): Promise<void> => {
+  const people = await readPeople();
+  await writePeople(people.map(p => (p.id === id ? { ...p, warnings } : p)));
+};
+
 // Removes the person from this phone with their cached days and labels.
 // Their rows on the backend are left alone (as deleting a device did).
 export const deleteExposurePerson = async (id: string): Promise<void> => {

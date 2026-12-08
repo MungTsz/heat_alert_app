@@ -225,3 +225,93 @@ export const composeExposureWarning = (entries: ExposureWarningEntry[]): Exposur
   if (timed.length > 0 || recent.length > 1) lines.push(EXPOSURE_WARNING_COPY.tapForMore);
   return { title, body: lines.join('\n'), pid: lead.subject.pid };
 };
+
+// ---- The morning update ------------------------------------------------------
+// At the morning reminder time, today's outlook is asked again (a shorter
+// lead, so a surer forecast): the times told last night that still stand,
+// any that have newly reached the person's level, and the ones that are
+// back to usual. Only times still ahead count. Nothing to say → nothing sent.
+
+// A time told in the evening message, kept so the morning can say what
+// changed. Matched by clock hour, io and kind (the same usual item).
+export type ToldTime = { hour: number; io: ExposureIo; kind: ExposurePointKind; road: string | null };
+
+export const toldTimeOf = (row: OutlookRowView): ToldTime => ({
+  hour: row.item.hour,
+  io: row.item.io,
+  kind: row.item.kind,
+  road: row.item.road,
+});
+
+const sameTime = (a: ToldTime, b: ToldTime): boolean => a.hour === b.hour && a.io === b.io && a.kind === b.kind;
+
+export type MorningEntry = {
+  subject: ExposureWarningSubject;
+  // Today's warning rows still ahead — only from a ready outlook (without
+  // one nothing is claimed for this person, not even "back to usual").
+  today: OutlookRowView[];
+  // Told last night and still ahead.
+  told: ToldTime[];
+};
+
+const easedNames = (eased: { subject: ExposureWarningSubject; time: ToldTime }[]): string => {
+  const names = eased.map(({ subject, time }, i) => {
+    const hour = formatHourLabel(time.hour);
+    const what = whatOf(time.io, time.kind);
+    const name = nameOf(subject.who);
+    if (!name) return EXPOSURE_WARNING_COPY.easedOwn(hour, what);
+    // "Mum’s 7AM walk and 11AM time outdoors" — her name once.
+    const previous = eased[i - 1];
+    return previous && previous.subject.pid === subject.pid
+      ? EXPOSURE_WARNING_COPY.easedSameFamily(hour, what)
+      : EXPOSURE_WARNING_COPY.easedFamily(name, hour, what);
+  });
+  const joined = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${joined[0].toUpperCase()}${joined.slice(1)}`;
+};
+
+export const composeExposureMorning = (entries: MorningEntry[]): ExposureWarningMessage | null => {
+  const timed: (TimedRow & { told: boolean })[] = entries
+    .flatMap(e =>
+      e.today.map(row => ({ row, subject: e.subject, told: e.told.some(t => sameTime(t, toldTimeOf(row))) })),
+    )
+    .sort((a, b) => a.row.item.hour - b.row.item.hour);
+  const eased = entries
+    .flatMap(e => e.told.filter(t => !e.today.some(r => sameTime(t, toldTimeOf(r)))).map(time => ({ subject: e.subject, time })))
+    .sort((a, b) => a.time.hour - b.time.hour);
+  if (timed.length === 0 && eased.length === 0) return null;
+
+  // Only good news: everything told is back to usual.
+  if (timed.length === 0) {
+    const body =
+      eased.length > 2
+        ? EXPOSURE_WARNING_COPY.easedAllBody(eased.length)
+        : EXPOSURE_WARNING_COPY.easedBody(easedNames(eased), eased.length > 1);
+    return { title: EXPOSURE_WARNING_COPY.morningEasedTitle, body, pid: eased[0].subject.pid };
+  }
+
+  const people = entries.filter(e => e.today.length > 0).map(e => e.subject);
+  const easedLine = eased.length > 0 ? [EXPOSURE_WARNING_COPY.easedLine(easedNames(eased))] : [];
+  if (timed.length === 1) {
+    const { row, subject, told } = timed[0];
+    const what = whatOf(row.item.io, row.item.kind);
+    const name = nameOf(subject.who);
+    return {
+      title: name
+        ? EXPOSURE_WARNING_COPY.morningOneTitleFamily(name, row.time, what, told)
+        : EXPOSURE_WARNING_COPY.morningOneTitle(row.time, what, told),
+      body: [
+        EXPOSURE_WARNING_COPY.tomorrowOneLine(roadOf(row.item.road), EXPOSURE_WARNING_COPY.compare[row.level], whoseOf(subject.who)),
+        row.action ?? '',
+        ...easedLine,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      pid: subject.pid,
+    };
+  }
+  const { lines } = composeTomorrow(timed, people);
+  // composeTomorrow ends with "Tap for what to do."; the eased line goes before it.
+  const body = [...lines.slice(0, -1), ...easedLine, lines[lines.length - 1]].join('\n');
+  return { title: EXPOSURE_WARNING_COPY.morningManyTitle(timed.length, forWhom(people)), body, pid: timed[0].subject.pid };
+};
