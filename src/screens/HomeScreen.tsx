@@ -97,6 +97,12 @@ const HomeScreen = () => {
   // the same API hour as the map and forecast chart.
   const { conditions } = useHeatConditions(dataCenter);
   const heatIndexTemp = conditions ? Math.round(conditions.heatIndexC) : null;
+  // The heat index before shade, only for the "Humidity makes it feel N°
+  // hotter" line: the shaded heat index's gap over the temperature also
+  // holds shade's part, which isn't humidity's doing.
+  const humidityHeatIndex = conditions
+    ? Math.round(conditions.baseHeatIndexC)
+    : null;
   const actualTemp = conditions ? Math.round(conditions.temperatureC) : null;
   const currentHumidity = conditions
     ? Math.round(conditions.relativeHumidityPct)
@@ -382,7 +388,7 @@ const HomeScreen = () => {
             a gap worth explaining. */}
         <FeelsLikeGapLine
           temperature={actualTemp}
-          heatIndex={heatIndexTemp}
+          heatIndex={humidityHeatIndex}
           onPress={() => setHeatExplainerOpen(true)}
         />
         <HeatHourlyForecastChart

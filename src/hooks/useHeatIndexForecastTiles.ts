@@ -5,8 +5,8 @@ import { Region } from 'react-native-maps';
 import {
   clipToDataFootprint,
   currentDataHour,
-  fetchAreaTimeseries,
 } from '../services/spatialTempApi';
+import { fetchShadedHeatIndexTimeseries } from '../services/heatShadowApi';
 import { MAP_LAYER_CONFIG } from '../config/mapLayerConfig';
 import { MapForecastFrame } from '../types/mapSettings';
 import { regionToBounds } from '../utils/mapRegion';
@@ -19,8 +19,9 @@ const HOUR_MS = 60 * 60 * 1000;
 // layer's Play Forecast behaves exactly like the AQHI one.
 //
 // Frame 0 is the current hour (currentDataHour — the same hour the card and
-// the current-hour tile show); the following frames are the API's own
-// forecast PNGs, all fetched in one /area/timeseries call.
+// the current-hour tile show); the following frames are the Heat Shadow
+// API's shade-adjusted forecast PNGs, all fetched in one
+// /v1/heat-shadow/area/timeseries call.
 export const useHeatIndexForecastTiles = (region: Region, active: boolean) => {
   const [frames, setFrames] = useState<MapForecastFrame[]>([]);
   const [loading, setLoading] = useState(false);
@@ -49,8 +50,7 @@ export const useHeatIndexForecastTiles = (region: Region, active: boolean) => {
       if (!bounds) return [];
       const now = currentDataHour();
       const nowMs = parseHkTimestamp(now);
-      const tiles = await fetchAreaTimeseries(
-        'heat-index',
+      const tiles = await fetchShadedHeatIndexTimeseries(
         now,
         shiftHkTimestamp(now, forecastHours),
         bounds,

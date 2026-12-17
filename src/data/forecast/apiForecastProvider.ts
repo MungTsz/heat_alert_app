@@ -4,6 +4,7 @@ import {
   currentDataHour,
   fetchPointSeries,
 } from '../../services/spatialTempApi';
+import { fetchShadedHeatIndexSeries } from '../../services/heatShadowApi';
 import { parseHkTimestamp, shiftHkTimestamp } from '../../utils/hkDate';
 
 const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -61,14 +62,16 @@ export const apiForecastProvider: ForecastDataProvider = {
     const todayStart = `${todayKey}00`;
     const end = shiftHkTimestamp(now, horizon);
 
-    // The API is one continuous timeline, so one request per family covers
-    // the whole chart: today's hours up to now, then the forecast. Near the
-    // end of the forecast run the API answers with fewer hours (status 0 +
-    // a "Partial data" warning) — the chart simply ends earlier.
-    // Air temperature only adds context to the chart, so losing it degrades
-    // to a heat-index-only chart instead of failing the whole forecast.
+    // Both APIs are one continuous timeline, so one request each covers the
+    // whole chart: today's hours up to now, then the forecast. Near the end
+    // of the forecast run they answer with fewer hours (status 0 + a
+    // "Partial data" note) — the chart simply ends earlier.
+    // The heat index is the shade-adjusted one (Heat Shadow API), the same
+    // number the card, map and alerts use. Air temperature (Spatial
+    // Temperature API) only adds context, so losing it degrades to a
+    // heat-index-only chart instead of failing the whole forecast.
     const [heatIndexSeries, temperatureSeries] = await Promise.all([
-      fetchPointSeries('heat-index', latitude, longitude, todayStart, end),
+      fetchShadedHeatIndexSeries(latitude, longitude, todayStart, end),
       fetchPointSeries('temperature', latitude, longitude, todayStart, end).catch(
         err => {
           console.log('Forecast air temperature fetch error:', err);

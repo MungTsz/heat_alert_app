@@ -6,6 +6,7 @@ jest.mock('../../../config/spatialTempConfig', () => ({
   },
 }));
 jest.mock('../../../services/spatialTempApi');
+jest.mock('../../../services/heatShadowApi');
 
 import { apiForecastProvider } from '../apiForecastProvider';
 import { lastObservedIndex } from '../types';
@@ -13,6 +14,7 @@ import {
   currentDataHour,
   fetchPointSeries,
 } from '../../../services/spatialTempApi';
+import { fetchShadedHeatIndexSeries } from '../../../services/heatShadowApi';
 import { shiftHkTimestamp } from '../../../utils/hkDate';
 
 const NOW = '2026110408'; // Wed 4 Nov 2026, 08:00 HKT (e.g. 08:15 on the phone)
@@ -26,19 +28,35 @@ const seriesFrom = (t0: string, t1: string, lastTs = t1) => {
   return { ts, values: ts.map((_, i) => i) };
 };
 
+// The Heat Shadow API's series: shaded value = base × 1.7 in every hour
+// here, so a test can tell the shaded value (what the chart must show) from
+// the base one.
+const SHADE = 1.7;
+const shadedSeriesFrom = (t0: string, t1: string, lastTs = t1) => {
+  const { ts, values } = seriesFrom(t0, t1, lastTs);
+  return { ts, values: values.map(v => v * SHADE), baseValues: values };
+};
+
 describe('apiForecastProvider', () => {
   beforeEach(() => {
     (currentDataHour as jest.Mock).mockReturnValue(NOW);
     (fetchPointSeries as jest.Mock).mockImplementation(
       async (_family, _lat, _lng, t0: string, t1: string) => seriesFrom(t0, t1),
     );
+    (fetchShadedHeatIndexSeries as jest.Mock).mockImplementation(
+      async (_lat, _lng, t0: string, t1: string) => shadedSeriesFrom(t0, t1),
+    );
   });
 
-  it('fetches one window from today 00:00 to now + 48 h', async () => {
+  it('fetches one window from today 00:00 to now + 48 h from both APIs', async () => {
     await apiForecastProvider.getForecast({ latitude: 22.3, longitude: 114.17 });
-    expect((fetchPointSeries as jest.Mock).mock.calls[0].slice(3)).toEqual([
+    expect((fetchShadedHeatIndexSeries as jest.Mock).mock.calls[0].slice(2)).toEqual([
       '2026110400',
       '2026110608',
+    ]);
+    // Only temperature comes from the Spatial Temperature API now.
+    expect((fetchPointSeries as jest.Mock).mock.calls).toEqual([
+      ['temperature', 22.3, 114.17, '2026110400', '2026110608'],
     ]);
   });
 
@@ -58,14 +76,14 @@ describe('apiForecastProvider', () => {
     // 00:00..08:00 observed, then forecast to 23:00
     expect(today.points).toHaveLength(24);
     expect(lastObservedIndex(today.points)).toBe(8);
-    expect(today.points[8].heatIndex).toBe(8); // the current hour's own value
+    expect(today.points[8].heatIndex).toBe(8 * SHADE); // the current hour's own (shaded) value
 
     const all = days.flatMap(d => d.points);
     expect(all.filter(p => !p.observed)).toHaveLength(48);
     expect(all[all.length - 1].time).toBe('08:00'); // Fri 08:00 = now + 48h
   });
 
-  it("uses the API's own value for each forecast hour", async () => {
+  it("uses the APIs' own shaded heat index and temperature for each forecast hour", async () => {
     const days = await apiForecastProvider.getForecast({
       latitude: 22.3,
       longitude: 114.17,
@@ -73,14 +91,14 @@ describe('apiForecastProvider', () => {
     // Thu 09:00 is 33 h after Wed 00:00.
     const thu9 = days[1].points.find(p => p.time === '09:00')!;
     expect(thu9.observed).toBe(false);
-    expect(thu9.heatIndex).toBe(33);
+    expect(thu9.heatIndex).toBe(33 * SHADE);
     expect(thu9.temperature).toBe(33);
   });
 
   it('ends early when the forecast run ends before now + 48 h', async () => {
-    (fetchPointSeries as jest.Mock).mockImplementation(
-      async (_family, _lat, _lng, t0: string, t1: string) =>
-        seriesFrom(t0, t1, '2026110520'),
+    (fetchShadedHeatIndexSeries as jest.Mock).mockImplementation(
+      async (_lat, _lng, t0: string, t1: string) =>
+        shadedSeriesFrom(t0, t1, '2026110520'),
     );
     const days = await apiForecastProvider.getForecast({
       latitude: 22.3,
@@ -92,12 +110,7 @@ describe('apiForecastProvider', () => {
   });
 
   it('keeps the heat index chart when only the air temperature request fails', async () => {
-    (fetchPointSeries as jest.Mock).mockImplementation(
-      async (family: string, _lat, _lng, t0: string, t1: string) => {
-        if (family === 'temperature') throw new Error('temperature down');
-        return seriesFrom(t0, t1);
-      },
-    );
+    (fetchPointSeries as jest.Mock).mockRejectedValue(new Error('temperature down'));
 
     const days = await apiForecastProvider.getForecast({
       latitude: 22.3,

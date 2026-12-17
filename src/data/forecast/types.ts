@@ -1,9 +1,10 @@
 export type HourlyForecastPoint = {
   timestamp: number;
   time: string;
-  heatIndex: number;
+  heatIndex: number; // shade-adjusted (Heat Shadow API)
   // Air temperature for the same hour and place, drawn as a faint line under
-  // the heat index so the gap between them (humidity's effect) is visible.
+  // the heat index so the gap between them is visible (humidity's effect,
+  // plus shade's in hours the place is in shade).
   // null when the API had no reading for that hour.
   temperature: number | null;
   // true = the current hour or earlier, false = a forecast hour. The last
