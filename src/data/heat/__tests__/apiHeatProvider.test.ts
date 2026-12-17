@@ -43,13 +43,11 @@ describe('apiHeatProvider', () => {
       expect(call.slice(1)).toEqual([22.3, 114.17, '2026110408']);
     });
     expect(fetchShadedHeatIndexAt).toHaveBeenCalledWith(22.3, 114.17, '2026110408');
-    // The unshaded heat index is never fetched as a stand-in.
-    expect(fetchPointValue).not.toHaveBeenCalledWith(
-      'heat-index',
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-    );
+    // Only temperature and RH come from the Spatial Temperature API.
+    expect((fetchPointValue as jest.Mock).mock.calls.map(c => c[0]).sort()).toEqual([
+      'humidity',
+      'temperature',
+    ]);
   });
 
   it("gives places the shade-adjusted heat index", async () => {

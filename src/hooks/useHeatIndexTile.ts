@@ -1,11 +1,11 @@
 // src/hooks/useHeatIndexTile.ts
 import { useEffect, useState } from 'react';
 import { Region } from 'react-native-maps';
+import { currentDataHour } from '../services/spatialTempApi';
 import {
-  clipToDataFootprint,
-  currentDataHour,
-} from '../services/spatialTempApi';
-import { fetchShadedHeatIndexTile } from '../services/heatShadowApi';
+  clipToShadedHeatFootprint,
+  fetchShadedHeatIndexTile,
+} from '../services/heatShadowApi';
 import { MapTile } from '../types/mapSettings';
 import { regionToBounds } from '../utils/mapRegion';
 
@@ -13,8 +13,7 @@ import { regionToBounds } from '../utils/mapRegion';
 // fetching — so MapScreen drives both hazard layers identically. The PNG is
 // the shade-adjusted heat index rendered by the Heat Shadow API, so the map
 // shows exactly the field the point values come from. The box is trimmed to
-// the Spatial Temperature API's footprint first: the Heat Shadow API takes
-// its heat index from there, and outside it there is nothing to draw.
+// that API's own footprint first, so no white out-of-data edges are drawn.
 export const useHeatIndexTile = (region: Region, active: boolean) => {
   const [tile, setTile] = useState<MapTile | null>(null);
   const [loading, setLoading] = useState(false);
@@ -28,11 +27,10 @@ export const useHeatIndexTile = (region: Region, active: boolean) => {
     let cancelled = false;
     setLoading(true);
 
-    clipToDataFootprint('heat-index', regionToBounds(region))
+    clipToShadedHeatFootprint(regionToBounds(region))
       .then(bounds =>
-        // A view entirely outside the data area simply has no tile; one the
-        // server finds too large (no coarse shade layers) fails like any
-        // other error below — no overlay, never the unshaded map instead.
+        // A view entirely outside the data area simply has no tile; a
+        // failed request leaves no overlay, never the unshaded map instead.
         bounds ? fetchShadedHeatIndexTile(currentDataHour(), bounds) : null,
       )
       .then(data => {

@@ -60,6 +60,25 @@ export const boundsParams = (bounds: GridBounds): Record<string, string> => ({
   lat1: bounds.lat1.toString(),
 });
 
+// Trims a map box to an API's data footprint. Both APIs paint any part of a
+// box outside their footprint as opaque white pixels, which would lay a
+// white veil over the map when zoomed out or panned to the edge — trimming
+// first means the server never draws them. null = the box has no data.
+export const clipBounds = (
+  bounds: GridBounds,
+  footprint: GridBounds,
+): GridBounds | null => {
+  const clipped = {
+    lng0: Math.max(bounds.lng0, footprint.lng0),
+    lat0: Math.max(bounds.lat0, footprint.lat0),
+    lng1: Math.min(bounds.lng1, footprint.lng1),
+    lat1: Math.min(bounds.lat1, footprint.lat1),
+  };
+  return clipped.lng0 < clipped.lng1 && clipped.lat0 < clipped.lat1
+    ? clipped
+    : null;
+};
+
 // The server bakes its own host into PNG urls (http://localhost:8000/... when
 // reached through a tunnel), which the phone can't resolve if we reach it
 // on a different host/port — so keep only the path and join it to our

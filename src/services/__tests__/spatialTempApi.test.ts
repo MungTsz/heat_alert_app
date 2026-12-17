@@ -7,9 +7,7 @@ jest.mock('../../config/spatialTempConfig', () => ({
 }));
 
 import {
-  clipToDataFootprint,
   currentDataHour,
-  fetchAreaTile,
   fetchPointSeries,
   fetchPointValue,
 } from '../spatialTempApi';
@@ -25,22 +23,23 @@ describe('spatialTempApi', () => {
     globalThis.fetch = fetchMock;
   });
 
-  it('reads the heat-index series from its snake_case key', async () => {
+  it("reads a family's series from the key named after it", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         status: 0,
         msg: null,
+        unit: '%',
         ts: ['2026110407', '2026110408'],
-        heat_index: [25.2, 25.4],
+        humidity: [81.2, 80.6],
       }),
     );
 
     await expect(
-      fetchPointSeries('heat-index', 22.3, 114.17, '2026110407', '2026110408'),
-    ).resolves.toEqual({ ts: ['2026110407', '2026110408'], values: [25.2, 25.4] });
+      fetchPointSeries('humidity', 22.3, 114.17, '2026110407', '2026110408'),
+    ).resolves.toEqual({ ts: ['2026110407', '2026110408'], values: [81.2, 80.6] });
 
     expect(fetchMock.mock.calls[0][0]).toBe(
-      'http://api.test:8001/heat-index/point?lat=22.3&lng=114.17&t0=2026110407&t1=2026110408',
+      'http://api.test:8001/humidity/point?lat=22.3&lng=114.17&t0=2026110407&t1=2026110408',
     );
   });
 
@@ -48,46 +47,15 @@ describe('spatialTempApi', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         status: 1,
-        msg: 'No heat index data found for the specified time range.',
+        msg: 'No temperature data found for the specified time range.',
         ts: null,
-        heat_index: null,
+        temperature: null,
       }),
     );
 
     await expect(
-      fetchPointValue('heat-index', 22.3, 114.17, '2026110410'),
-    ).rejects.toThrow('No heat index data found');
-  });
-
-  it("rewrites the server's own host in PNG urls to the configured base URL", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        status: 0,
-        msg: null,
-        ts: '2026110408',
-        param: 'heat_index',
-        tiles: {
-          lng0: 113.8195,
-          lat0: 22.15,
-          lng1: 114.4505,
-          lat1: 22.58,
-          url: ['http://localhost:8000/static/heat_index_2026110408_48235d58.png'],
-        },
-      }),
-    );
-
-    await expect(fetchAreaTile('heat-index', '2026110408')).resolves.toEqual({
-      ts: '2026110408',
-      uri: 'http://api.test:8001/static/heat_index_2026110408_48235d58.png',
-      bounds: [
-        [22.58, 114.4505],
-        [22.15, 113.8195],
-      ],
-    });
-    // No bbox → whole map: the API wants all four corners or none.
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      'http://api.test:8001/heat-index/area?ts=2026110408',
-    );
+      fetchPointValue('temperature', 22.3, 114.17, '2026110410'),
+    ).rejects.toThrow('No temperature data found');
   });
 
   it('reads "now" as the current HK hour, rounded down (12:15 → 12:00)', () => {
@@ -99,52 +67,5 @@ describe('spatialTempApi', () => {
     expect(currentDataHour(new Date(Date.UTC(2026, 10, 19, 15, 59)))).toBe(
       '2026111923',
     );
-  });
-
-  it('trims a map box to the data footprint so no white out-of-bound pixels are requested', async () => {
-    jest.useFakeTimers().setSystemTime(new Date(Date.UTC(2026, 10, 4, 1, 15))); // 09:15 HKT
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        status: 0,
-        msg: null,
-        ts: '2026110409',
-        param: 'heat_index',
-        tiles: {
-          lng0: 113.8195,
-          lat0: 22.15,
-          lng1: 114.4505,
-          lat1: 22.58,
-          url: ['http://hqlx188.ust.hk:8000/static/full.png'],
-        },
-      }),
-    );
-
-    // Box sticking out past the east and south edges → clipped to them
-    await expect(
-      clipToDataFootprint('heat-index', {
-        lng0: 114.3,
-        lat0: 22.1,
-        lng1: 114.6,
-        lat1: 22.3,
-      }),
-    ).resolves.toEqual({ lng0: 114.3, lat0: 22.15, lng1: 114.4505, lat1: 22.3 });
-
-    // Box entirely outside → no data at all
-    await expect(
-      clipToDataFootprint('heat-index', {
-        lng0: 114.6,
-        lat0: 22.1,
-        lng1: 114.8,
-        lat1: 22.3,
-      }),
-    ).resolves.toBeNull();
-
-    // The footprint is looked up once, at the current hour, and reused —
-    // never via /latest, which is now the end of the forecast.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      'http://api.test:8001/heat-index/area?ts=2026110409',
-    );
-    jest.useRealTimers();
   });
 });

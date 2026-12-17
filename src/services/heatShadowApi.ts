@@ -1,10 +1,12 @@
 // src/services/heatShadowApi.ts
 import { HEAT_SHADOW_CONFIG } from '../config/heatShadowConfig';
+import { currentDataHour } from './spatialTempApi';
 import {
   AreaTile,
   GridApi,
   GridBounds,
   boundsParams,
+  clipBounds,
   getGridJson,
   toAreaTile,
 } from './gridApiClient';
@@ -85,11 +87,41 @@ export const fetchShadedHeatIndexAt = async (
   return { heatIndexC: series.values[i], baseHeatIndexC: series.baseValues[i] };
 };
 
-// Coloured PNG (same NWS colours as the app) for one hour. Bounds are
-// required, unlike the Spatial Temperature API: the whole of Hong Kong at
-// daytime needs the server's coarse shade layers, and callers always trim
-// to the data footprint first anyway. A box too large for the server comes
-// back as status 1 ("Area too large…") and the map simply has no overlay.
+let footprintPromise: Promise<GridBounds> | null = null;
+
+// The box this API has data for — its own, not the Spatial Temperature
+// API's, which reaches further (east edge 114.50 vs 114.44 on 2026-12-17),
+// so trimming to that one would still let white pixels through at the
+// edges. Read from the API itself (an /area call with no box answers with
+// the whole footprint) rather than hardcoded, and cached for the session
+// since the grid doesn't move; a failed read is forgotten so the next map
+// tries again.
+const fetchFootprint = (): Promise<GridBounds> => {
+  if (footprintPromise) return footprintPromise;
+  const promise = getGridJson(api(), '/v1/heat-shadow/area', {
+    ts: currentDataHour(),
+    ...factorParams(),
+  }).then(data => {
+    const { lng0, lat0, lng1, lat1 } = data.tiles;
+    return { lng0, lat0, lng1, lat1 };
+  });
+  footprintPromise = promise;
+  promise.catch(() => {
+    footprintPromise = null;
+  });
+  return promise;
+};
+
+// Trims a map box to this API's footprint before requesting a PNG (see
+// clipBounds for why). null = the box has no data at all.
+export const clipToShadedHeatFootprint = async (
+  bounds: GridBounds,
+): Promise<GridBounds | null> => clipBounds(bounds, await fetchFootprint());
+
+// Coloured PNG (same NWS colours as the app) for one hour. Detail follows
+// the box size on the server (0.5 m for a street, a coarse layer for the
+// whole of Hong Kong). Bounds are required: callers always trim to the
+// footprint first, and the no-box form is only how the footprint is read.
 export const fetchShadedHeatIndexTile = async (
   ts: string,
   bounds: GridBounds,

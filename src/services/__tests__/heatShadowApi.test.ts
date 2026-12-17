@@ -8,6 +8,7 @@ jest.mock('../../config/heatShadowConfig', () => ({
 }));
 
 import {
+  clipToShadedHeatFootprint,
   fetchShadedHeatIndexAt,
   fetchShadedHeatIndexSeries,
   fetchShadedHeatIndexTile,
@@ -81,15 +82,15 @@ describe('heatShadowApi', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         status: 1,
-        msg: 'Heat index API error: Out of bound: Coordinates must be within Hong Kong.',
+        msg: 'No heat index for 2026121713-2026121713 at this place',
       }),
     );
     await expect(
       fetchShadedHeatIndexAt(22.6, 114.6, '2026121713'),
-    ).rejects.toThrow('Out of bound');
+    ).rejects.toThrow('No heat index');
   });
 
-  it('fails a map box the server finds too large, so the map shows no overlay rather than a wrong one', async () => {
+  it('fails a map box the server refuses, so the map shows no overlay rather than a wrong one', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         status: 1,
@@ -99,6 +100,48 @@ describe('heatShadowApi', () => {
     await expect(fetchShadedHeatIndexTile('2026121713', BOX)).rejects.toThrow(
       'Area too large',
     );
+  });
+
+  it("trims a map box to this API's own footprint so no white out-of-data pixels are requested", async () => {
+    jest.useFakeTimers().setSystemTime(new Date(Date.UTC(2026, 11, 17, 4, 15))); // 12:15 HKT
+    // The footprint the live API answered with on 2026-12-17 — smaller than
+    // the Spatial Temperature API's (east edge 114.50), whose extra strip
+    // the Heat Shadow API paints white.
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        status: 0,
+        msg: null,
+        ts: '2026121712',
+        factor: 1.7,
+        shade_date: '20260621',
+        shade_time: '1200',
+        resolution_m: 50,
+        tiles: {
+          lng0: 113.8315,
+          lat0: 22.1489,
+          lng1: 114.4441,
+          lat1: 22.5664,
+          url: ['http://hqlx124.ust.hk:8765/files/heat-shadow/full.png'],
+        },
+      }),
+    );
+
+    // Box sticking out past the east edge → clipped to it
+    await expect(
+      clipToShadedHeatFootprint({ lng0: 114.4, lat0: 22.3, lng1: 114.5, lat1: 22.4 }),
+    ).resolves.toEqual({ lng0: 114.4, lat0: 22.3, lng1: 114.4441, lat1: 22.4 });
+
+    // Box entirely outside → no data at all
+    await expect(
+      clipToShadedHeatFootprint({ lng0: 114.46, lat0: 22.3, lng1: 114.5, lat1: 22.4 }),
+    ).resolves.toBeNull();
+
+    // Read once, at the current hour, with no box, and reused.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://shadow.test:8765/v1/heat-shadow/area?ts=2026121712',
+    );
+    jest.useRealTimers();
   });
 
   it("requests a map PNG for the box and rewrites the server's own host to the configured one", async () => {

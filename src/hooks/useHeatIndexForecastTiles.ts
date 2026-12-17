@@ -2,11 +2,11 @@
 import { useEffect, useState } from 'react';
 import { Image } from 'react-native';
 import { Region } from 'react-native-maps';
+import { currentDataHour } from '../services/spatialTempApi';
 import {
-  clipToDataFootprint,
-  currentDataHour,
-} from '../services/spatialTempApi';
-import { fetchShadedHeatIndexTimeseries } from '../services/heatShadowApi';
+  clipToShadedHeatFootprint,
+  fetchShadedHeatIndexTimeseries,
+} from '../services/heatShadowApi';
 import { MAP_LAYER_CONFIG } from '../config/mapLayerConfig';
 import { MapForecastFrame } from '../types/mapSettings';
 import { regionToBounds } from '../utils/mapRegion';
@@ -43,10 +43,7 @@ export const useHeatIndexForecastTiles = (region: Region, active: boolean) => {
     const loadFrames = async (): Promise<MapForecastFrame[]> => {
       // Same trimming as the current-hour tile, so no frame has white
       // out-of-data edges; a view with no data has no animation.
-      const bounds = await clipToDataFootprint(
-        'heat-index',
-        regionToBounds(region),
-      );
+      const bounds = await clipToShadedHeatFootprint(regionToBounds(region));
       if (!bounds) return [];
       const now = currentDataHour();
       const nowMs = parseHkTimestamp(now);
